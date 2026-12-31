@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowRight,
   Award,
@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   FileCode2,
+  GripVertical,
   LibraryBig,
   Lightbulb,
   ListChecks,
@@ -81,6 +82,7 @@ const TREE_TITLE_H = 43;
 const TREE_CHAPTER_GAP = 8;
 const TREE_PAD_X = 8;
 const TREE_TOP_PAD = 4;
+const COMPILER_POS_KEY = 'rewritten-academy-compiler-pos-v1';
 
 const CHAPTER_ICONS = [Sprout, Repeat2, Split, Braces, LibraryBig, Bot] as const;
 
@@ -179,6 +181,19 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
   const [mapOpen, setMapOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [mapWidth, setMapWidth] = useState(0);
+  const compilerPanelRef = useRef<HTMLElement | null>(null);
+  const [compilerPos, setCompilerPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem(COMPILER_POS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') return { x: parsed.x, y: parsed.y };
+    } catch {
+      // Storage unavailable: the compiler uses its default corner.
+    }
+    return null;
+  });
+  const [compilerDragging, setCompilerDragging] = useState(false);
 
   const progress = useMemo(() => academyProgress(completedIds), [completedIds]);
   const treeLayout = useMemo(() => buildAcademyTreeLayout(mapWidth || 680), [mapWidth]);
@@ -283,6 +298,66 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
     const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
     scroller.scrollTop = Math.max(0, Math.min(top, maxTop));
   }, [selectedId, mapOpen, treeLayout]);
+
+
+  // Keep the floating compiler inside the scene when the window changes.
+  useEffect(() => {
+    if (!compilerPos) return;
+    const clamp = () => {
+      const panel = compilerPanelRef.current;
+      const parent = panel?.offsetParent as HTMLElement | null;
+      if (!panel || !parent) return;
+      const pr = parent.getBoundingClientRect();
+      const nextX = Math.min(Math.max(0, compilerPos.x), Math.max(0, pr.width - panel.offsetWidth));
+      const nextY = Math.min(Math.max(0, compilerPos.y), Math.max(0, pr.height - panel.offsetHeight));
+      if (nextX !== compilerPos.x || nextY !== compilerPos.y) setCompilerPos({ x: nextX, y: nextY });
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
+  }, [compilerPos]);
+
+  // Drag the compiler by its header, exactly like the main-screen compiler.
+  const handleCompilerHeadPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const panel = compilerPanelRef.current;
+    if (!panel) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button, summary, a, input, textarea, select, [role="button"]')) return;
+    const parent = panel.offsetParent as HTMLElement | null;
+    if (!parent) return;
+    const rect = panel.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    const grabX = e.clientX - rect.left;
+    const grabY = e.clientY - rect.top;
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    e.preventDefault();
+    setCompilerDragging(true);
+    document.body.classList.add('is-dragging-academy-compiler');
+    const onMove = (ev: PointerEvent) => {
+      const x = Math.min(Math.max(0, ev.clientX - pr.left - grabX), Math.max(0, pr.width - width));
+      const y = Math.min(Math.max(0, ev.clientY - pr.top - grabY), Math.max(0, pr.height - height));
+      setCompilerPos({ x: Math.round(x), y: Math.round(y) });
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('is-dragging-academy-compiler');
+      setCompilerDragging(false);
+      const x = Math.min(Math.max(0, ev.clientX - pr.left - grabX), Math.max(0, pr.width - width));
+      const y = Math.min(Math.max(0, ev.clientY - pr.top - grabY), Math.max(0, pr.height - height));
+      const next = { x: Math.round(x), y: Math.round(y) };
+      setCompilerPos(next);
+      try {
+        localStorage.setItem(COMPILER_POS_KEY, JSON.stringify(next));
+      } catch {
+        // Storage unavailable: position lasts for this session.
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const selectLesson = useCallback((next: AcademyLesson) => {
     runTokenRef.current += 1;
@@ -437,7 +512,7 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
   return (
     <div
       ref={overlayRef}
-      className="academy-overlay academy-trail"
+      className={`academy-overlay academy-trail ${mapOpen ? 'is-map-open' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="academy-title"
@@ -492,7 +567,7 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
             className="academy-map-toggle"
             aria-expanded={mapOpen}
             aria-controls="academy-trail-map"
-            onClick={() => setMapOpen((v) => !v)}
+            onClick={() => setMapOpen(true)}
           >
             <MapIcon size={15} /> Trail map
           </button>
@@ -527,8 +602,19 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
           <div className="academy-map-head">
             <div className="academy-map-title-row">
               <span className="eyebrow">Rust Trail · all stages</span>
-              <span className="academy-map-count">
-                {progress.completedCount}/{progress.total} lessons
+              <span className="academy-map-head-actions">
+                <span className="academy-map-count">
+                  {progress.completedCount}/{progress.total} lessons
+                </span>
+                <button
+                  type="button"
+                  className="academy-map-close"
+                  aria-label="Close trail map"
+                  title="Close trail map"
+                  onClick={() => setMapOpen(false)}
+                >
+                  <X size={14} />
+                </button>
               </span>
             </div>
             <div
@@ -714,204 +800,181 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
           data-lesson-id={lesson.id}
           data-passed={justPassed ? 'true' : 'false'}
         >
+          <LessonStage
+          key={lesson.id}
+          startState={trainingStart}
+          response={attempt?.response ?? null}
+          engineRef={engineRef}
+          busy={running}
+          idleHint="Run lesson to compile Rust and watch the farm."
+          season={season}
+          onStatusChange={setStageStatus}
+          />
+
           <div className="academy-lesson-head">
-            <div className="academy-lesson-title-wrap">
-              <div className="academy-crumb">
-                <span className="academy-crumb-chip">Chapter {chapter.id}</span>
-                <span>{chapter.title}</span>
-                <span className="academy-crumb-dot" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  Lesson {lesson.index} of {ACADEMY_TOTAL_LESSONS}
-                </span>
-              </div>
-              <h3>{lesson.title}</h3>
-            </div>
-            <div className="academy-lesson-tags">
-              <span className="academy-tag is-xp">+{lesson.xp} XP</span>
-              <span className="academy-tag is-concept">
-                <Code2 size={12} /> {lesson.concept}
-              </span>
-              <span className="academy-tag">
-                <Clock size={12} /> ~{lesson.minutes} min
-              </span>
-              {lessonDone && (
-                <span className="academy-tag is-done">
-                  <CircleCheck size={12} /> Completed
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="academy-lesson-scroll" ref={lessonScrollRef}>
-            <section className="academy-brief" aria-label="Objective">
-              <div className="academy-brief-main">
-                <span className="academy-brief-icon" aria-hidden="true">
-                  <Target size={16} />
-                </span>
-                <div>
-                  <span className="eyebrow">Your task</span>
-                  <p>{inlineCode(lesson.objective)}</p>
-                </div>
-              </div>
-              <PlotChips start={trainingStart} />
-            </section>
-
-            <div className="academy-work">
-              <section className="academy-editor-card" aria-label="Lesson code editor">
-                <header className="academy-editor-head">
-                  <div className="academy-file">
-                    <FileCode2 size={14} />
-                    <span>lesson_{String(lesson.index).padStart(2, '0')}.rs</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="academy-mini-btn"
-                    onClick={resetCode}
-                    disabled={running || code === lesson.starter}
-                    title="Restore this lesson's starter code"
-                  >
-                    <RotateCcw size={12} /> Reset code
-                  </button>
-                </header>
-                <div className="academy-editor-host">
-                  <CodeEditor
-                    ref={editorRef}
-                    value={code}
-                    onChange={handleCodeChange}
-                    onRun={runLesson}
-                    getExec={getExec}
-                    execStatus={stageStatus}
-                  />
-                </div>
-                <footer className="academy-editor-foot">
-                  <span className="academy-kbd-hint">
-                    <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> runs the lesson
-                  </span>
-                  <button
-                    type="button"
-                    className={`run-btn academy-run-btn ${running ? 'is-running' : ''}`}
-                    onClick={runLesson}
-                    disabled={running}
-                  >
-                    {running ? (
-                      <>
-                        <span className="spinner dark" /> Compiling &amp; running…
-                      </>
-                    ) : (
-                      <>
-                        <Play size={13} fill="currentColor" /> Run lesson
-                      </>
-                    )}
-                  </button>
-                </footer>
-              </section>
-
-              <div className="academy-side">
-                <LessonStage
-                  key={lesson.id}
-                  startState={trainingStart}
-                  response={attempt?.response ?? null}
-                  engineRef={engineRef}
-                  busy={running}
-                  idleHint="Run lesson to compile Rust and watch the farm."
-                  season={season}
-                  onStatusChange={setStageStatus}
-                />
-
-                <section className="academy-card academy-goals-card" aria-label="Lesson checklist">
-                  <header className="academy-card-head">
-                    <ListChecks size={14} />
-                    <h4>Checklist</h4>
-                    <span className="academy-card-meta">
-                      {attempt ? `${passedGoals}/${lesson.goals.length} passed` : `${lesson.goals.length} goals`}
-                    </span>
-                  </header>
-                  <ul className="academy-goals">
-                    {lesson.goals.map((label) => {
-                      const hasResult = Boolean(attempt);
-                      const passed = checkByLabel.get(label) === true;
-                      const stateClass = !hasResult ? 'is-pending' : passed ? 'is-pass' : 'is-fail';
-                      return (
-                        <li key={label} className={`academy-goal ${stateClass}`}>
-                          <span className="academy-goal-mark" aria-hidden="true">
-                            {!hasResult ? (
-                              <span className="academy-goal-dot" />
-                            ) : passed ? (
-                              <Check size={12} strokeWidth={3} />
-                            ) : (
-                              <X size={12} strokeWidth={3} />
-                            )}
+                      <div className="academy-lesson-title-wrap">
+                        <div className="academy-crumb">
+                          <span className="academy-crumb-chip">Chapter {chapter.id}</span>
+                          <span>{chapter.title}</span>
+                          <span className="academy-crumb-dot" aria-hidden="true">
+                            ·
                           </span>
-                          <span className="academy-goal-text">{inlineCode(label)}</span>
-                          <span className="sr-only">
-                            {!hasResult ? 'not checked yet' : passed ? 'passed' : 'not met'}
+                          <span>
+                            Lesson {lesson.index} of {ACADEMY_TOTAL_LESSONS}
                           </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {attempt &&
-                    (attempt.validation.passed ? (
-                      <p className="academy-goals-verdict is-pass">
-                        <CircleCheck size={13} /> Every goal checked — lesson cleared.
-                      </p>
-                    ) : (
-                      <p className="academy-goals-verdict is-fail">
-                        <TriangleAlert size={13} /> Not yet — fix the red goals and run again.
-                      </p>
-                    ))}
-                </section>
-
-                {justPassed && attempt && (
-                  <section className="academy-pass-card" role="status" aria-live="polite">
-                    <div className="academy-pass-glow" aria-hidden="true" />
-                    <div className="academy-pass-head">
-                      <span className="academy-pass-medal" aria-hidden="true">
-                        <Sparkles size={18} />
-                      </span>
-                      <div>
-                        <span className="academy-pass-eyebrow">
-                          {upNext ? 'Lesson cleared' : 'Trail complete'}
+                        </div>
+                        <h3>{lesson.title}</h3>
+                      </div>
+                      <div className="academy-lesson-tags">
+                        <span className="academy-tag is-xp">+{lesson.xp} XP</span>
+                        <span className="academy-tag is-concept">
+                          <Code2 size={12} /> {lesson.concept}
                         </span>
-                        <h4>
-                          {upNext
-                            ? attempt.firstClear
-                              ? `+${lesson.xp} XP earned!`
-                              : 'Reviewed & verified'
-                            : 'All 35 lessons cleared!'}
-                        </h4>
+                        <span className="academy-tag">
+                          <Clock size={12} /> ~{lesson.minutes} min
+                        </span>
+                        {lessonDone && (
+                          <span className="academy-tag is-done">
+                            <CircleCheck size={12} /> Completed
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <p className="academy-pass-copy">
-                      {upNext ? (
-                        <>
-                          {attempt.firstClear
-                            ? `“${lesson.title}” is complete.`
-                            : `“${lesson.title}” already counted — your XP stays banked.`}{' '}
-                          {rankUp
-                            ? `Rank up! You are now ${rankTitle}.`
-                            : `Next up: ${upNext.title} (+${upNext.xp} XP).`}
-                        </>
-                      ) : (
-                        <>
-                          You reached <strong>{rankTitle}</strong> with{' '}
-                          {progress.xp.toLocaleString('en-US')} XP. Every chapter, from the first{' '}
-                          <code>println!</code> to your drone fleet, is done.
-                        </>
-                      )}
-                    </p>
-                    <div className="academy-pass-actions">
-                      {upNext ? (
-                        <>
-                          <button
-                            type="button"
-                            className="primary-btn academy-next-btn"
-                            onClick={() => selectLesson(upNext)}
-                          >
-                            Next lesson <ArrowRight size={15} />
-                          </button>
+
+          <section className="academy-brief academy-objective-chip" aria-label="Objective">
+                        <div className="academy-brief-main">
+                          <span className="academy-brief-icon" aria-hidden="true">
+                            <Target size={16} />
+                          </span>
+                          <div>
+                            <span className="eyebrow">Your task</span>
+                            <p>{inlineCode(lesson.objective)}</p>
+                          </div>
+                        </div>
+                        <PlotChips start={trainingStart} />
+                      </section>
+
+          <section
+            ref={compilerPanelRef}
+            className={`academy-editor-card academy-compiler-float ${compilerDragging ? 'is-dragging' : ''}`}
+            aria-label="Lesson code editor"
+            style={compilerPos ? { left: compilerPos.x, top: compilerPos.y, right: 'auto', bottom: 'auto' } : undefined}
+          >
+            <header className="academy-editor-head academy-compiler-head" onPointerDown={handleCompilerHeadPointerDown} title="Drag to move the compiler">
+            <div className="academy-file">
+            <GripVertical size={14} className="academy-drag-grip" aria-hidden="true" />
+            <FileCode2 size={14} />
+            <span>lesson_{String(lesson.index).padStart(2, '0')}.rs</span>
+            </div>
+            <button
+            type="button"
+            className="academy-mini-btn"
+            onClick={resetCode}
+            disabled={running || code === lesson.starter}
+            title="Restore this lesson's starter code"
+            >
+            <RotateCcw size={12} /> Reset code
+            </button>
+            </header>
+            <div className="academy-editor-host">
+            <CodeEditor
+            ref={editorRef}
+            value={code}
+            onChange={handleCodeChange}
+            onRun={runLesson}
+            getExec={getExec}
+            execStatus={stageStatus}
+            />
+            </div>
+            <footer className="academy-editor-foot">
+            <span className="academy-kbd-hint">
+            <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> runs the lesson
+            </span>
+            <button
+            type="button"
+            className={`run-btn academy-run-btn ${running ? 'is-running' : ''}`}
+            onClick={runLesson}
+            disabled={running}
+            >
+            {running ? (
+            <>
+            <span className="spinner dark" /> Compiling &amp; running…
+            </>
+            ) : (
+            <>
+            <Play size={13} fill="currentColor" /> Run lesson
+            </>
+            )}
+            </button>
+            </footer>
+
+            <div className="academy-lesson-scroll" ref={lessonScrollRef}>
+              {justPassed && attempt && (
+                <section className="academy-pass-card" role="status" aria-live="polite">
+                  <div className="academy-pass-glow" aria-hidden="true" />
+                  <div className="academy-pass-head">
+                    <span className="academy-pass-medal" aria-hidden="true">
+                      <Sparkles size={18} />
+                    </span>
+                    <div>
+                      <span className="academy-pass-eyebrow">
+                        {upNext ? 'Lesson cleared' : 'Trail complete'}
+                      </span>
+                      <h4>
+                        {upNext
+                          ? attempt.firstClear
+                            ? `+${lesson.xp} XP earned!`
+                            : 'Reviewed & verified'
+                          : 'All 35 lessons cleared!'}
+                      </h4>
+                    </div>
+                  </div>
+                  <p className="academy-pass-copy">
+                    {upNext ? (
+                      <>
+                        {attempt.firstClear
+                          ? `“${lesson.title}” is complete.`
+                          : `“${lesson.title}” already counted — your XP stays banked.`}{' '}
+                        {rankUp
+                          ? `Rank up! You are now ${rankTitle}.`
+                          : `Next up: ${upNext.title} (+${upNext.xp} XP).`}
+                      </>
+                    ) : (
+                      <>
+                        You reached <strong>{rankTitle}</strong> with{' '}
+                        {progress.xp.toLocaleString('en-US')} XP. Every chapter, from the first{' '}
+                        <code>println!</code> to your drone fleet, is done.
+                      </>
+                    )}
+                  </p>
+                  <div className="academy-pass-actions">
+                    {upNext ? (
+                      <>
+                        <button
+                          type="button"
+                          className="primary-btn academy-next-btn"
+                          onClick={() => selectLesson(upNext)}
+                        >
+                          Next lesson <ArrowRight size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost-btn academy-stay-btn"
+                          onClick={() => setJustPassed(false)}
+                        >
+                          Stay &amp; review
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="primary-btn academy-next-btn"
+                          onClick={onClose}
+                        >
+                          Back to the farm <ArrowRight size={15} />
+                        </button>
+                        {!progress.allComplete && (
                           <button
                             type="button"
                             className="ghost-btn academy-stay-btn"
@@ -919,105 +982,133 @@ export function Academy({ catalog, completedIds, onComplete, onResetProgress, on
                           >
                             Stay &amp; review
                           </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="primary-btn academy-next-btn"
-                            onClick={onClose}
-                          >
-                            Back to the farm <ArrowRight size={15} />
-                          </button>
-                          {!progress.allComplete && (
-                            <button
-                              type="button"
-                              className="ghost-btn academy-stay-btn"
-                              onClick={() => setJustPassed(false)}
-                            >
-                              Stay &amp; review
-                            </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </section>
+              )}
+
+
+
+              <section className="academy-card academy-goals-card" aria-label="Lesson checklist">
+                <header className="academy-card-head">
+                  <ListChecks size={14} />
+                  <h4>Checklist</h4>
+                  <span className="academy-card-meta">
+                    {attempt ? `${passedGoals}/${lesson.goals.length} passed` : `${lesson.goals.length} goals`}
+                  </span>
+                </header>
+                <ul className="academy-goals">
+                  {lesson.goals.map((label) => {
+                    const hasResult = Boolean(attempt);
+                    const passed = checkByLabel.get(label) === true;
+                    const stateClass = !hasResult ? 'is-pending' : passed ? 'is-pass' : 'is-fail';
+                    return (
+                      <li key={label} className={`academy-goal ${stateClass}`}>
+                        <span className="academy-goal-mark" aria-hidden="true">
+                          {!hasResult ? (
+                            <span className="academy-goal-dot" />
+                          ) : passed ? (
+                            <Check size={12} strokeWidth={3} />
+                          ) : (
+                            <X size={12} strokeWidth={3} />
                           )}
-                        </>
-                      )}
-                    </div>
-                  </section>
+                        </span>
+                        <span className="academy-goal-text">{inlineCode(label)}</span>
+                        <span className="sr-only">
+                          {!hasResult ? 'not checked yet' : passed ? 'passed' : 'not met'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {attempt &&
+                  (attempt.validation.passed ? (
+                    <p className="academy-goals-verdict is-pass">
+                      <CircleCheck size={13} /> Every goal checked — lesson cleared.
+                    </p>
+                  ) : (
+                    <p className="academy-goals-verdict is-fail">
+                      <TriangleAlert size={13} /> Not yet — fix the red goals and run again.
+                    </p>
+                  ))}
+              </section>
+
+
+
+              {attempt && <RunOutput response={attempt.response} />}
+              <section className="academy-card academy-hints-card" aria-label="Hints">
+                <header className="academy-card-head">
+                  <Lightbulb size={14} />
+                  <h4>Hints</h4>
+                  <span className="academy-card-meta">
+                    {hintsShown}/{lesson.hints.length} revealed
+                  </span>
+                </header>
+                {hintsShown > 0 && (
+                  <ol className="academy-hint-list">
+                    {lesson.hints.slice(0, hintsShown).map((hint, i) => (
+                      <li key={i} className="academy-hint">
+                        <span className="academy-hint-num">{i + 1}</span>
+                        <span>{inlineCode(hint)}</span>
+                      </li>
+                    ))}
+                  </ol>
                 )}
-
-                {attempt && <RunOutput response={attempt.response} />}
-
-                <section className="academy-card academy-hints-card" aria-label="Hints">
-                  <header className="academy-card-head">
-                    <Lightbulb size={14} />
-                    <h4>Hints</h4>
-                    <span className="academy-card-meta">
-                      {hintsShown}/{lesson.hints.length} revealed
-                    </span>
-                  </header>
-                  {hintsShown > 0 && (
-                    <ol className="academy-hint-list">
-                      {lesson.hints.slice(0, hintsShown).map((hint, i) => (
-                        <li key={i} className="academy-hint">
-                          <span className="academy-hint-num">{i + 1}</span>
-                          <span>{inlineCode(hint)}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                  <button
-                    type="button"
-                    className="academy-hint-btn"
-                    disabled={hintsShown >= lesson.hints.length}
-                    onClick={() => setHintsShown((n) => Math.min(lesson.hints.length, n + 1))}
-                  >
-                    {hintsShown >= lesson.hints.length
-                      ? 'All hints revealed'
-                      : hintsShown === 0
-                        ? 'Reveal a hint'
-                        : `Reveal hint ${hintsShown + 1} of ${lesson.hints.length}`}
-                  </button>
-                </section>
-
-                <section
-                  className={`academy-card academy-solution-card ${solutionOpen ? 'is-open' : ''}`}
-                  aria-label="Reference solution"
+                <button
+                  type="button"
+                  className="academy-hint-btn"
+                  disabled={hintsShown >= lesson.hints.length}
+                  onClick={() => setHintsShown((n) => Math.min(lesson.hints.length, n + 1))}
                 >
-                  <button
-                    type="button"
-                    className="academy-solution-toggle"
-                    aria-expanded={solutionOpen}
-                    onClick={() => setSolutionOpen((v) => !v)}
-                  >
-                    {solutionOpen ? <EyeOff size={14} /> : <Eye size={14} />}
-                    <span>{solutionOpen ? 'Hide reference solution' : 'Reveal reference solution'}</span>
-                    <ChevronDown size={14} className="academy-solution-chevron" />
-                  </button>
-                  {solutionOpen && (
-                    <div className="academy-solution-body">
-                      <p>
-                        Try to make each goal pass yourself first. Loading this solution replaces your editor
-                        code — it never runs or completes the lesson automatically.
-                      </p>
-                      <pre className="academy-solution-code">
-                        <code>{lesson.solution}</code>
-                      </pre>
-                      <div className="academy-solution-actions">
-                        <button
-                          type="button"
-                          className="academy-mini-btn"
-                          onClick={loadSolution}
-                          disabled={running}
-                        >
-                          <Code2 size={12} /> Load into editor
-                        </button>
-                        <span className="academy-solution-note">Then press Run lesson to test it.</span>
-                      </div>
+                  {hintsShown >= lesson.hints.length
+                    ? 'All hints revealed'
+                    : hintsShown === 0
+                      ? 'Reveal a hint'
+                      : `Reveal hint ${hintsShown + 1} of ${lesson.hints.length}`}
+                </button>
+              </section>
+
+
+              <section
+                className={`academy-card academy-solution-card ${solutionOpen ? 'is-open' : ''}`}
+                aria-label="Reference solution"
+              >
+                <button
+                  type="button"
+                  className="academy-solution-toggle"
+                  aria-expanded={solutionOpen}
+                  onClick={() => setSolutionOpen((v) => !v)}
+                >
+                  {solutionOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+                  <span>{solutionOpen ? 'Hide reference solution' : 'Reveal reference solution'}</span>
+                  <ChevronDown size={14} className="academy-solution-chevron" />
+                </button>
+                {solutionOpen && (
+                  <div className="academy-solution-body">
+                    <p>
+                      Try to make each goal pass yourself first. Loading this solution replaces your editor
+                      code — it never runs or completes the lesson automatically.
+                    </p>
+                    <pre className="academy-solution-code">
+                      <code>{lesson.solution}</code>
+                    </pre>
+                    <div className="academy-solution-actions">
+                      <button
+                        type="button"
+                        className="academy-mini-btn"
+                        onClick={loadSolution}
+                        disabled={running}
+                      >
+                        <Code2 size={12} /> Load into editor
+                      </button>
+                      <span className="academy-solution-note">Then press Run lesson to test it.</span>
                     </div>
-                  )}
-                </section>
-              </div>
-            </div>
-          </div>
+                  </div>
+                )}
+              </section>            </div>
+          </section>
         </main>
       </div>
     </div>
