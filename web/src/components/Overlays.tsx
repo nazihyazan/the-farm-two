@@ -92,7 +92,7 @@ const STEPS = [
     body: (
       <>
         Your editor holds a real <code>.rs</code> file. Start with <code>use farm::*;</code> and call API functions like{' '}
-        <code>move_dir(Direction::East)</code> to move your drone across a field of faceted low-poly objects.
+        <code>move_dir(Direction::East)</code> to move your drone across a field of realistic 3D objects.
       </>
     ),
   },
@@ -138,7 +138,7 @@ export function IntroModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p className="intro-lead">
-          Nobody clicks to plant here. You write Rust, and a small low-poly farm drone does exactly what your code says —
+          Nobody clicks to plant here. You write Rust, and a small realistic 3D farm drone does exactly what your code says —
           for sixty simulated seconds at a time. First learn to move the world, then learn to create it.
         </p>
       </div>

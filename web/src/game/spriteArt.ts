@@ -1,11 +1,12 @@
 /**
  * Blender-baked 3D plant, shadow and drone sprites.
  *
- * Generated offline by `tools/blender/render_sprite_sheets.py` (Cycles CPU):
+ * Generated offline by `tools/blender/render_realistic_sprites.py` (Cycles CPU):
  *  - `plants/<kind>.webp`: 5 growth-stage columns x 1–2 seed-variant rows
  *  - `shadows.webp`: projected soft contact shadows in the same layout
- *  - `drone.webp`: 8 headings (45° steps) x 4 colourways, with `sprite_meta.json`
- *    carrying anchors and rotor attachment points.
+ *  - `props.webp`: 4x4 atlas of the sixteen modelled farm props
+ *  - `drone.webp`: baked blackbird tricopter, 8 headings (45° steps) x 4 rotor
+ *    phases, with `sprite_meta.json` carrying anchors and rotor points.
  *
  * Runtime stays a pure Canvas 2D renderer: these are ordinary images blitted
  * into cached layers (no WebGL/three.js scene graph or heavy 3D engine).  Each
@@ -25,6 +26,7 @@ import cactusUrl from '../assets/field3d/plants/cactus.webp';
 import hedgeUrl from '../assets/field3d/plants/hedge.webp';
 import treasureUrl from '../assets/field3d/plants/treasure.webp';
 import deadPumpkinUrl from '../assets/field3d/plants/dead_pumpkin.webp';
+import propsUrl from '../assets/field3d/props.webp';
 
 export interface SpriteMeta {
   plant: {
@@ -52,6 +54,11 @@ export interface SpriteMeta {
     center: [number, number][];
     rotors: [number, number][][];
     rotorRadius: number;
+  };
+  props: {
+    cell: number;
+    cols: number;
+    kinds: string[];
   };
 }
 
@@ -95,6 +102,7 @@ export function preloadSpriteArt(): void {
   for (const [kind, url] of Object.entries(PLANT_URLS)) loadSprite(`plant:${kind}`, url);
   loadSprite('shadow', shadowsUrl);
   loadSprite('drone', droneUrl);
+  loadSprite('props', propsUrl);
 }
 
 /** Global token bumped whenever any atlas finishes decoding. */
@@ -113,6 +121,14 @@ export function shadowArtToken(): number {
 
 export function droneArtToken(): number {
   return tokens.get('drone') ?? 0;
+}
+
+export function propArtToken(): number {
+  return tokens.get('props') ?? 0;
+}
+
+export function propAtlas(): HTMLImageElement | null {
+  return ready('props');
 }
 
 function ready(key: string): HTMLImageElement | null {

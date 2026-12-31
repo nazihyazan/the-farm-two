@@ -10,6 +10,7 @@ import {
   plantAtlas,
   plantStageColumn,
   plantVariantCount,
+  propAtlas,
   shadowArtToken,
   shadowAtlas,
   shadowAtlasRow,
@@ -2417,7 +2418,12 @@ function drawDroneSprite(
   const squash = clamp(drone.squash ?? 1, 0.7, 1.2);
   const heading = drone.heading ?? Math.PI / 2;
   const { col, residual } = droneHeadingSnap(heading);
-  const row = ((drone.id % meta.rows) + meta.rows) % meta.rows;
+  // Atlas rows are rotor-spin phases of the baked tricopter: cycle them
+  // while the drone flies so the tri-blade props visibly spin; parked
+  // drones keep a stable per-drone phase.
+  const row = (drone.moving ?? false)
+    ? (((Math.floor(now / 85) + drone.id * 2) % meta.rows) + meta.rows) % meta.rows
+    : ((drone.id % meta.rows) + meta.rows) % meta.rows;
   const moving = drone.moving ?? false;
   const speed = drone.speed ?? 0;
   const action = drone.action ?? '';
@@ -2478,7 +2484,7 @@ function drawDroneSprite(
   const lean = moving ? 0.05 * moveF : 0;
   ctx.scale(1 / Math.sqrt(squash), squash * (1 - lean));
 
-  // Baked quadcopter (8 headings x 4 colourways).
+  // Baked Blackbird tricopter (8 headings x 4 rotor-spin phases).
   ctx.drawImage(
     atlas,
     col * meta.cell,
@@ -2498,7 +2504,7 @@ function drawDroneSprite(
     const rr = meta.rotorRadius * ds;
     const dw = rr * 2.5;
     const dh = dw * (disc.height / disc.width);
-    const baseA = clamp(0.55 + 0.18 * (moving ? 1 : 0.55), 0, 0.9);
+    const baseA = clamp(0.32 + 0.14 * (moving ? 1 : 0.55), 0, 0.55);
     for (let k = 0; k < rotors.length; k++) {
       const rx = (rotors[k][0] - cU) * ds;
       const ry = (rotors[k][1] - cV) * ds;
@@ -4676,6 +4682,31 @@ function drawProp3D(
   if (flip) ctx.scale(-1, 1);
   // Ground contact shadow.
   lowShadow(ctx, 0, s * 0.03, s * 0.42, s * 0.13, 'rgba(14, 9, 4, 0.38)', 8, 0.2);
+
+  // Baked realistic prop model (props.webp atlas); the vector switch below
+  // is only the pre-load fallback.
+  const propsMeta = SPRITE_META.props;
+  const propsImg = propsMeta ? propAtlas() : null;
+  if (propsImg && propsMeta) {
+    const idx = propsMeta.kinds.indexOf(kind);
+    if (idx >= 0) {
+      const cell = propsMeta.cell;
+      const dw = s * 3.1;
+      ctx.drawImage(
+        propsImg,
+        (idx % propsMeta.cols) * cell,
+        Math.floor(idx / propsMeta.cols) * cell,
+        cell,
+        cell,
+        -dw / 2,
+        -dw * 0.66,
+        dw,
+        dw,
+      );
+      ctx.restore();
+      return;
+    }
+  }
 
   const box = (
     x: number,

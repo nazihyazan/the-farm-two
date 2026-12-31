@@ -31,7 +31,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     phase: 'move',
     title: 'Move the drone',
     description:
-      'The farm is a board of low-poly objects, and your drone only moves when Rust says so. Call move_dir to take a single step in a direction.',
+      'The farm is a board of realistic 3D objects, and your drone only moves when Rust says so. Call move_dir to take a single step in a direction.',
     code: `use farm::*;
 
 fn main() {
@@ -68,7 +68,7 @@ fn main() {
     phase: 'create',
     title: 'Harvest wild grass',
     description:
-      'Grass is a low-poly object that sprouts by itself on empty grassland. Harvest it when can_harvest() is true to gather Hay for research.',
+      'Grass is a living 3D crop that sprouts by itself on empty grassland. Harvest it when can_harvest() is true to gather Hay for research.',
     code: `use farm::*;
 
 fn main() {
@@ -124,7 +124,7 @@ fn main() {
     phase: 'create',
     title: 'Create a plant',
     description:
-      'No more waiting for wild grass. On the empty tile, call plant(Entity::Grass) and let your code create a new low-poly crop from nothing.',
+      'No more waiting for wild grass. On the empty tile, call plant(Entity::Grass) and let your code create a new crop from nothing.',
     code: `use farm::*;
 
 fn main() {
