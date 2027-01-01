@@ -31,7 +31,7 @@ struct Game {
     runner:LocalRunner, mode:Mode, drawer:Option<Drawer>,
     selected:Option<usize>, practice_code:String, training_start:Option<GameState>,
     worker:Option<Worker>, replay:Option<Replay>, replay_exercise:Option<usize>, speed:f64,
-    practice_result:Option<GameState>, checks:Vec<(String,bool)>, console:String, status:String,
+    practice_landing:Option<DronePose>, practice_result:Option<GameState>, checks:Vec<(String,bool)>, console:String, status:String,
     dirty:bool, last_edit:Instant, protect_save:bool, import_path:String, confirm_reset:bool,
     hint_count:usize, show_objective:bool, output_open:bool, error_line:Option<u32>,
     camera:field::Camera, editor:editor::EditorCache, query:String,
@@ -66,7 +66,7 @@ impl Game {
         let smoke=std::env::var_os("FARM_UI_SCREENSHOT").map(|p|SmokeCapture{path:p.into(),start:Instant::now(),requested:false});
         let mut game=Self {content,catalog,art:field::FieldArt::default(),save,path,runner:LocalRunner::new(opts),
             mode:Mode::Farm,drawer:None,selected:None,practice_code:String::new(),training_start:None,
-            worker:None,replay:None,replay_exercise:None,speed:2.0,practice_result:None,checks:vec![],
+            worker:None,replay:None,replay_exercise:None,speed:2.0,practice_landing:None,practice_result:None,checks:vec![],
             console:String::new(),status,dirty:false,last_edit:Instant::now(),protect_save,import_path:String::new(),
             confirm_reset:false,hint_count:0,show_objective:true,output_open:false,error_line:None,
             camera,editor:editor::EditorCache::default(),query:String::new(),reset_practice:false,smoke};
@@ -155,8 +155,8 @@ impl Game {
     fn switch(&mut self,mode:Mode) {
         if self.busy()||self.mode==mode{return}
         self.mode=mode;self.drawer=None;self.selected=None;self.training_start=None;
-        self.practice_result=None;self.checks.clear();self.console.clear();self.error_line=None;
-        self.output_open=false;self.hint_count=0;self.camera.reset();self.status="Ready".into();
+        self.practice_result=None;self.practice_landing=None;self.checks.clear();self.console.clear();self.error_line=None;
+        self.output_open=false;self.hint_count=0;self.camera.reset();self.camera.grid=false;self.status="Ready".into();
         if mode!=Mode::Farm {
             let i=(0..self.content.exercises.len()).find(|&i|self.belongs(i,mode)&&self.unlocked(i)&&!self.complete(i))
                 .or_else(||(0..self.content.exercises.len()).rev().find(|&i|self.belongs(i,mode)&&self.unlocked(i)));
@@ -173,9 +173,9 @@ impl Game {
         let e=&self.content.exercises[i];
         self.practice_code=self.save.exercise_drafts.get(&e.id).cloned().unwrap_or_else(||e.starter.clone());
         self.training_start=Some(e.state());self.selected=Some(i);
-        self.practice_result=None;self.checks.clear();self.console.clear();self.error_line=None;
+        self.practice_result=None;self.practice_landing=None;self.checks.clear();self.console.clear();self.error_line=None;
         self.hint_count=0;self.show_objective=true;self.output_open=false;self.reset_practice=false;
-        self.status="Training plot ready".into();self.camera.reset();
+        self.status="Training plot ready".into();self.camera.reset();self.camera.grid=true;
     }
     fn launch(&mut self,ctx:&egui::Context,paused:bool) {
         if self.busy(){return}
@@ -196,7 +196,7 @@ impl Game {
         });
         self.worker=Some(Worker{rx,start,source,exercise,paused});
         self.status="Compiling Rust…".into();self.console.clear();self.checks.clear();self.error_line=None;
-        self.practice_result=None;self.drawer=None;self.output_open=false;
+        self.practice_result=None;self.practice_landing=None;self.drawer=None;self.output_open=false;
     }
     fn poll(&mut self) {
         let Some(worker)=self.worker.as_ref()else{return};
@@ -240,7 +240,12 @@ impl Game {
     }
     fn finish(&mut self) {
         if let Some(replay)=self.replay.take(){
-            if self.replay_exercise.take().is_some(){self.practice_result=Some(replay.output.state);}
+            if self.replay_exercise.take().is_some(){
+                self.practice_landing=replay.output.events.iter().rev()
+                    .find(|e|e.drone==0 && e.kind=="move")
+                    .map(|e|DronePose::idle(0,e.x as f32,e.y as f32));
+                self.practice_result=Some(replay.output.state);
+            }
             else {self.save.state=replay.output.state;self.mark_dirty();self.persist();}
         }
     }
@@ -374,7 +379,7 @@ impl Game {
             ui.horizontal(|ui|{
                 ui.small("Discard this exercise's edits?");
                 if ui.button("Reset").clicked(){
-                    if let Some(i)=self.selected {self.practice_code=self.content.exercises[i].starter.clone();self.store_practice();}
+                    if let Some(i)=self.selected {self.practice_code=self.content.exercises[i].starter.clone();self.store_practice();self.select(i);}
                     self.reset_practice=false;self.error_line=None;self.checks.clear();
                 }
                 if ui.button("Cancel").clicked(){self.reset_practice=false;}
@@ -422,7 +427,7 @@ impl Game {
         }
         ui.separator();
         ui.horizontal(|ui|{
-            if ui.selectable_label(self.output_open,if self.output_open{"▾ Output"}else{"▸ Output"}).clicked(){self.output_open=!self.output_open;}
+            if ui.selectable_label(self.output_open,if self.output_open{"Hide output"}else{"Output"}).clicked(){self.output_open=!self.output_open;}
             if self.error_line.is_some(){ui.colored_label(Color32::LIGHT_RED,"Compiler diagnostic");}
             else if !self.console.trim().is_empty(){ui.small("Program output available");}
         });
@@ -450,15 +455,15 @@ impl Game {
             if ui.small_button("Fit").clicked(){self.camera.reset();}
             ui.checkbox(&mut self.camera.grid,"Grid");
             if !self.save.flat_view && self.art.scene.error().is_none(){
-                if ui.small_button("↶").on_hover_text("Rotate left").clicked(){self.camera.yaw-=std::f32::consts::FRAC_PI_4;}
-                if ui.small_button("↷").on_hover_text("Rotate right").clicked(){self.camera.yaw+=std::f32::consts::FRAC_PI_4;}
+                if ui.small_button("Turn left").on_hover_text("Rotate left").clicked(){self.camera.yaw-=std::f32::consts::FRAC_PI_4;}
+                if ui.small_button("Turn right").on_hover_text("Rotate right").clicked(){self.camera.yaw+=std::f32::consts::FRAC_PI_4;}
                 ui.small(RichText::new("Right-drag to orbit · scroll to zoom").color(MUTED));
             } else {
                 ui.small("Drag to pan · scroll to zoom");
                 if let Some(err)=self.art.scene.error(){ui.colored_label(GOLD,"3D unavailable").on_hover_text(err);}
             }
         });
-        let poses=self.replay.as_ref().map(Replay::poses).unwrap_or_else(||vec![DronePose::idle(0,0.0,0.0)]);
+        let poses=self.replay.as_ref().map(Replay::poses).unwrap_or_else(||vec![self.practice_landing.clone().unwrap_or_else(||DronePose::idle(0,0.0,0.0))]);
         let animation=self.replay.as_ref().map(|r|r.clock-r.output.meta.time_start).unwrap_or(0.0);
         // Borrow the camera independently of the authoritative state.
         let state=if let Some(r)=&self.replay{&r.state}else if let Some(w)=&self.worker{&w.start}
@@ -597,7 +602,7 @@ impl Game {
         ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("/path/to/save.json"));
         if ui.add_enabled(!self.busy(),egui::Button::new("Import JSON save")).clicked(){
             match save::load(&PathBuf::from(&self.import_path)){
-                Ok(s)=>{self.save=s;self.protect_save=false;self.mode=Mode::Farm;self.selected=None;self.training_start=None;self.practice_result=None;
+                Ok(s)=>{self.save=s;self.protect_save=false;self.mode=Mode::Farm;self.selected=None;self.training_start=None;self.practice_result=None;self.practice_landing=None;
                     self.console.clear();self.checks.clear();self.error_line=None;self.mark_dirty();self.persist();self.status="Save imported.".into();self.drawer=None;}
                 Err(e)=>self.status=format!("Import failed: {e}")
             }

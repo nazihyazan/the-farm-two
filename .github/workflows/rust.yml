@@ -37,7 +37,6 @@ jobs:
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
-          find target/debug -name "libserde*.rlib" -o -name "libfarm*.rlib"
           cargo test -p farm_server --test sandbox -- --ignored --nocapture
           cargo test -p farm_native first_move_compiles_and_grades -- --ignored --nocapture
       - name: Release build

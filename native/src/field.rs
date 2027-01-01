@@ -173,7 +173,7 @@ impl FieldArt {
             if let Some(m)=mesh {painter.add(egui::Shape::mesh(m));}
         }
         if camera.grid && s>10.0 {
-            let stroke=Stroke::new(0.65,Color32::from_black_alpha(64));
+            let stroke=Stroke::new(0.65_f32,Color32::from_black_alpha(64));
             for i in 0..=n {let j=i as f32;painter.line_segment([p.point(j,0.0),p.point(j,n as f32)],stroke);painter.line_segment([p.point(0.0,j),p.point(n as f32,j)],stroke);}
         }
         // Interaction stays on the map (no extra permanent panel).
@@ -182,13 +182,13 @@ impl FieldArt {
             if x>=0.0&&y>=0.0&&x<n as f32&&y<n as f32 {Some((x.floor() as u32,y.floor() as u32))}else{None}
         });
         if let Some((x,y))=hovered {
-            painter.add(egui::Shape::closed_line(p.cell(x as f32,y as f32).to_vec(),Stroke::new(1.7,Color32::from_rgb(240,224,158))));
+            painter.add(egui::Shape::closed_line(p.cell(x as f32,y as f32).to_vec(),Stroke::new(1.7_f32,Color32::from_rgb(240,224,158))));
         }
         for d in frame.drones {
             if d.line>0 && d.opacity>0.1 && d.x>=0.0&&d.y>=0.0&&d.x<n as f32&&d.y<n as f32 && d.action!="move_dir" {
                 let c=p.cell(d.x.floor(),d.y.floor());
                 let alpha=(60.0+60.0*(PI*d.progress).sin()) as u8;
-                painter.add(egui::Shape::convex_polygon(c.to_vec(),Color32::from_rgba_unmultiplied(241,209,112,alpha),Stroke::new(1.0,Color32::from_rgb(230,209,138))));
+                painter.add(egui::Shape::convex_polygon(c.to_vec(),Color32::from_rgba_unmultiplied(241,209,112,alpha),Stroke::new(1.0_f32,Color32::from_rgb(230,209,138))));
             }
         }
         // Visual crop growth is sampled from the latest authoritative patch,
@@ -271,7 +271,7 @@ impl FieldArt {
                 let fade=(1.0-age/2.5).clamp(0.0,1.0);
                 let rgb=if e.kind=="harvest"{(247,214,125)}else{(170,232,183)};
                 if age<0.7&&s>10.0 {
-                    painter.circle_stroke(base,s*(0.12+age*0.55),Stroke::new(1.5,Color32::from_rgba_unmultiplied(rgb.0,rgb.1,rgb.2,(fade*160.0) as u8)));
+                    painter.circle_stroke(base,s*(0.12+age*0.55),Stroke::new(1.5_f32,Color32::from_rgba_unmultiplied(rgb.0,rgb.1,rgb.2,(fade*160.0) as u8)));
                 }
                 if !e.text.is_empty()&&age<2.3 {
                     let pos=base-Vec2::new(0.0,s*0.58+age*18.0);

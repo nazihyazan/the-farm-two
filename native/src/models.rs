@@ -90,7 +90,7 @@ pub fn build(id:u8)->Vec<[f32;6]> {
         BED=>{
             m.block([0.,0.,-0.38],[1.,1.,0.31],0x784c38);
             m.block([0.,0.,-0.29],[1.002,1.002,0.18],0xa96a46);
-            m.block([0.,0.,-0.13],[1.005,1.005,0.14],0x679644);
+            m.block([0.,0.,-0.14],[1.005,1.005,0.114],0x679644);
         }
         SHADE=>m.ring([0.,0.,0.],[0.5,0.5,0.001],0.,1.,12,WHITE),
         MARK=>{
@@ -200,6 +200,11 @@ pub fn build(id:u8)->Vec<[f32;6]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn foundation_does_not_cover_the_soil() {
+        let top=super::build(super::BED).iter().map(|v|v[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(top < -0.01);
+    }
     #[test]
     fn geometry_has_finite_complete_triangles() {
         for id in 0..super::N_MODELS {

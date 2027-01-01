@@ -90,10 +90,14 @@ pub fn compile(rlib: &Path, work: &Path) -> Result<Command, String> {
     limit(&mut cmd, true);
     // Linkers may rename their output, so compile in bounded tmpfs, then
     // copy to one precreated, writable host file. No source in shell arguments.
+    // On Debian/Ubuntu cc is a symlink through /etc/alternatives. Keep
+    // host /etc private and select a compiler driver already mounted in /usr.
+    let linker = ["/usr/bin/gcc","/usr/bin/clang","/usr/bin/cc"].into_iter()
+        .find(|path| Path::new(path).is_file()).ok_or("Install a C linker driver (gcc or clang).")?;
     cmd.args(["/usr/bin/sh", "-c",
         "set -e; \"$@\"; cat /tmp/farm_program > /farm_program", "farm-compile",
         "/toolchain/bin/rustc", "--sysroot", "/toolchain", "--edition=2021",
-        "-C", "opt-level=1", "-C", "debuginfo=0", "--crate-name", "farm_program",
+        "-C", &format!("linker={linker}"), "-C", "opt-level=1", "-C", "debuginfo=0", "--crate-name", "farm_program",
         "--error-format=json", "--extern", "farm=/libfarm.rlib", "-L", "dependency=/farm-deps",
         "-o", "/tmp/farm_program", "/main.rs"]);
     Ok(cmd)

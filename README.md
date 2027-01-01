@@ -7,6 +7,13 @@
 > for player-code execution; other platforms reject execution until a sandbox is implemented.
 
 
+The native window combines a rotatable 3D farm and a Rust editor. Start it on Linux with
+`./desktop.sh`. Right-drag the map to orbit, scroll to zoom, and double-click to reset the view.
+Press F6 to step through timed calls and F7 to revisit the previous one. See the
+[native guide](native/README.md) for system requirements and a first movement exercise.
+
+## Legacy browser and WebView features
+
 A complete desktop farm-automation game inspired by *The Farmer Was Replaced*, rebuilt around **real Rust compilation**. You write a Rust program in the in-game editor, the embedded local Axum server compiles it with `rustc` and links it against the `farm` runtime, and your program runs for one 60-second simulated shift. It runs as a native desktop window (GTK/WebKit shell) and is also served in any browser.
 
 The farm is a **rotatable realistic 3D diorama on a muted slate stage**: golden sunlight from the top-left, a thick studded soil slab set in a meadow apron, furrowed orange-brown soil, vivid green grassland, modelled props (scarecrow, well, hay cart, beehive and more), leaf-by-leaf trees and deep-ribbed pumpkins (including giant fused square mega-pumpkins) and a glossy black tricopter drone with spinning tri-blade rotors and a glowing red belly sensor. The interface is built from floating charcoal windows with taupe title bars, olive-green window buttons, orange-red action controls and gold-bordered research cards. Four cosmetic **seasons** (spring, summer, autumn, winter) reskin the island, and the drone answers mistakes with playful speech bubbles.
@@ -15,7 +22,7 @@ Learning is graded from easy to hard: a guided **7-step academy** teaches you to
 
 ## Quick start
 
-Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plus the usual GTK3/WebKitGTK development libraries for the desktop window.
+The native Linux desktop needs a Rust toolchain, a C linker, OpenGL 3.3, X11 keyboard support, bubblewrap and util-linux. The legacy frontend uses Node.js 22+ and npm, with GTK3/WebKitGTK for its WebView shell.
 
 ### Desktop game (recommended)
 
@@ -23,7 +30,8 @@ Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plu
 ./desktop.sh
 ```
 
-`desktop.sh` rebuilds the web UI only when it is missing or stale, builds the `farm`, `farm_server` and `farm_desktop` release binaries offline, and opens **The Farmer Was Rewritten — Rust Edition** in its own native window (1500×950, resizable). The embedded server picks a free local port automatically, so it never clashes with a dev server; use `PORT=8787 ./desktop.sh` to pin one. `desktop/farm-rewritten.desktop` is a ready-made launcher entry you can copy into your applications folder.
+`desktop.sh` builds the release versions of the runtime and native client, then launches the game.
+The native client compiles player programs locally with no HTTP listener.
 
 ### Browser mode
 
