@@ -83,7 +83,7 @@ export interface GameState {
   version: number;
   size: number;
   time: number;
-  rng: number;
+  rng: string | number;
   resources: Partial<Record<ItemId, number>>;
   unlocks: Partial<Record<UnlockId, number>>;
   tiles: Tile[];

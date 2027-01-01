@@ -381,7 +381,7 @@ export default function App() {
   const runShiftRef = useRef<(pausedAtStart?: boolean) => void>(() => {});
 
   const runShift = (pausedAtStart = false) => {
-    if (compilingRef.current || phaseRef.current !== 'idle') return;
+    if (compilingRef.current || buyingRef.current || phaseRef.current !== 'idle') return;
     const baseState = committedRef.current;
     if (!baseState) return;
     const source = codeRef.current;
@@ -729,7 +729,7 @@ export default function App() {
   };
 
   const doRewrite = () => {
-    if (!catalog || phaseRef.current !== 'idle' || compilingRef.current) return;
+    if (!catalog || phaseRef.current !== 'idle' || compilingRef.current || buyingRef.current) return;
     const current = committedRef.current;
     const nextLegacy = (current?.legacy ?? 0) + 1;
     const next = makeNewGame(catalog.initial_state, nextLegacy);
@@ -752,7 +752,7 @@ export default function App() {
   };
 
   const doNewGame = () => {
-    if (!catalog || phaseRef.current !== 'idle' || compilingRef.current) return;
+    if (!catalog || phaseRef.current !== 'idle' || compilingRef.current || buyingRef.current) return;
     const fresh = makeNewGame(catalog.initial_state, 0);
     committedRef.current = fresh;
     setState(fresh);
