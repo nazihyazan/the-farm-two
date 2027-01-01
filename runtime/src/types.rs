@@ -58,8 +58,8 @@ impl Item {
         match self {
             Item::Hay => "Hay",
             Item::Wood => "Wood",
-            Item::Carrot => "Carrot",
-            Item::Pumpkin => "Pumpkin",
+            Item::Carrot => "Ruby Beet",
+            Item::Pumpkin => "Moon Squash",
             Item::Power => "Power",
             Item::Cactus => "Cactus",
             Item::Gold => "Gold",
@@ -75,7 +75,7 @@ impl Item {
             Item::Wood => "Chopped from bushes and trees. Builds bigger farms.",
             Item::Carrot => "Root currency that likes damp soil.",
             Item::Pumpkin => "Fused clusters cube their harvest. Mind the rot.",
-            Item::Power => "Sunflower electricity. Pays for late-game automation.",
+            Item::Power => "Blue flax energy. Pays for late-game automation.",
             Item::Cactus => "Sorted cacti chain-harvest for quadratic payouts.",
             Item::Gold => "Treasure pulled out of hedge mazes.",
             Item::WeirdSubstance => "A fertilized byproduct that grows mazes.",
@@ -325,7 +325,7 @@ pub struct GameState {
     pub size: u32,
     #[serde(default)]
     pub time: f64,
-    #[serde(default = "default_rng")]
+    #[serde(default = "default_rng", with = "rng_wire")]
     pub rng: u64,
     #[serde(default)]
     pub resources: BTreeMap<Item, u64>,
@@ -346,7 +346,42 @@ fn default_rng() -> u64 {
     0x9E37_79B9_7F4A_7C15
 }
 
+// A JSON number cannot round-trip arbitrary u64 values through JavaScript.
+// Write a decimal string, and accept older numeric saves for compatibility.
+mod rng_wire {
+    use serde::{Deserialize, Deserializer, Serializer};
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wire { Exact(String), Legacy(u64) }
+    pub fn serialize<S: Serializer>(rng: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&rng.to_string())
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+        let n = match Wire::deserialize(deserializer)? {
+            Wire::Exact(s) => s.parse().map_err(serde::de::Error::custom)?,
+            Wire::Legacy(n) => n,
+        };
+        Ok(if n == 0 { super::default_rng() } else { n })
+    }
+}
+
 impl GameState {
+    /// Validate data crossing a save, compiler or UI boundary.
+    pub fn is_valid(&self) -> bool {
+        self.version == STATE_VERSION
+            && matches!(self.size, 1 | 2 | 4 | 8 | 16 | 32)
+            && self.tiles.len() == (self.size * self.size) as usize
+            && self.time.is_finite() && self.time >= 0.0
+            && self.rng != 0
+            && self.unlocks.iter().all(|(&tech, &level)| level <= crate::economy::max_level(tech))
+            && self.tiles.iter().all(|t| {
+                t.water.is_finite() && (0.0..=1.0).contains(&t.water)
+                    && t.bare.is_finite()
+                    && t.plant.as_ref().map_or(true, |p| {
+                        [p.growth, p.needed, p.rate].iter().all(|n| n.is_finite() && *n >= 0.0)
+                    })
+            })
+    }
     pub fn level(&self, tech: Unlock) -> u32 {
         *self.unlocks.get(&tech).unwrap_or(&0)
     }
@@ -402,7 +437,7 @@ impl GameState {
     }
 
     pub fn next_random(&mut self) -> u64 {
-        let mut x = self.rng;
+        let mut x = if self.rng == 0 { default_rng() } else { self.rng };
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;
@@ -585,4 +620,59 @@ pub struct Catalog {
     pub techs: Vec<TechDef>,
     pub items: Vec<ItemDef>,
     pub initial_state: GameState,
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+
+    #[test]
+    fn rng_round_trips_all_64_bits() {
+        let mut state = crate::economy::new_game(0);
+        state.rng = u64::MAX;
+        let json = serde_json::to_value(&state).unwrap();
+        assert_eq!(json["rng"], u64::MAX.to_string());
+        assert_eq!(serde_json::from_value::<GameState>(json).unwrap().rng, u64::MAX);
+    }
+
+    #[test]
+    fn accepts_old_numeric_rng_and_training_bare_timer() {
+        let mut json = serde_json::to_value(crate::economy::new_game(0)).unwrap();
+        json["rng"] = serde_json::json!(123456);
+        json["tiles"][0]["bare"] = serde_json::json!(-60.0);
+        let state: GameState = serde_json::from_value(json).unwrap();
+        assert_eq!(state.rng, 123456);
+        assert!(state.is_valid());
+    }
+}
+
+// Original garden cultivars. Keep wire values and old source programs compatible.
+#[allow(non_upper_case_globals)]
+impl Entity {
+    pub const Beet: Self = Self::Carrot;
+    pub const Squash: Self = Self::Pumpkin;
+    pub const Flax: Self = Self::Sunflower;
+    pub const DeadSquash: Self = Self::DeadPumpkin;
+}
+#[allow(non_upper_case_globals)]
+impl Item {
+    pub const Beet: Self = Self::Carrot;
+    pub const Squash: Self = Self::Pumpkin;
+}
+#[allow(non_upper_case_globals)]
+impl Unlock {
+    pub const Beets: Self = Self::Carrots;
+    pub const Squashes: Self = Self::Pumpkins;
+    pub const Flax: Self = Self::Sunflowers;
+}
+#[cfg(test)]
+mod cultivar_compatibility {
+    use super::*;
+    #[test]
+    fn new_cultivars_keep_existing_save_ids() {
+        assert_eq!(serde_json::to_string(&Entity::Beet).unwrap(), "\"carrot\"");
+        assert_eq!(serde_json::from_str::<Entity>("\"pumpkin\"").unwrap(), Entity::Squash);
+        assert_eq!(serde_json::to_string(&Unlock::Flax).unwrap(), "\"sunflowers\"");
+        assert_eq!(Item::Beet.id(), Item::Carrot.id());
+    }
 }

@@ -1,14 +1,23 @@
 # The Farmer Was Rewritten — Rust Edition
 
+> **Original scene restored:** `./desktop.sh` launches the original floating-window game.
+> The experimental two-pane native client is still available with `./native-desktop.sh`.
+> Ruby Beet, Moon Squash and Blue Flax are original Blender cultivars; existing saves and API names remain compatible.
+> See [restoration notes](docs/restoration.md).
+
+
+The optional native experiment has its own [guide](native/README.md) and launcher,
+`./native-desktop.sh`. The restored game described below uses `./desktop.sh`.
+
 A complete desktop farm-automation game inspired by *The Farmer Was Replaced*, rebuilt around **real Rust compilation**. You write a Rust program in the in-game editor, the embedded local Axum server compiles it with `rustc` and links it against the `farm` runtime, and your program runs for one 60-second simulated shift. It runs as a native desktop window (GTK/WebKit shell) and is also served in any browser.
 
-The farm is a **rotatable realistic 3D diorama on a muted slate stage**: golden sunlight from the top-left, a thick studded soil slab set in a meadow apron, furrowed orange-brown soil, vivid green grassland, modelled props (scarecrow, well, hay cart, beehive and more), leaf-by-leaf trees and deep-ribbed pumpkins (including giant fused square mega-pumpkins) and a glossy black tricopter drone with spinning tri-blade rotors and a glowing red belly sensor. The interface is built from floating charcoal windows with taupe title bars, olive-green window buttons, orange-red action controls and gold-bordered research cards. Four cosmetic **seasons** (spring, summer, autumn, winter) reskin the island, and the drone answers mistakes with playful speech bubbles.
+The farm uses the original floating-window interface: draggable code and research windows above a blue-grey scene. The new Blender collection includes clover, Ruby Beet, Moon Squash and Blue Flax, with five growth stages and two variants. Four seasons recolor the ground. The existing drone, research economy, lessons and save format remain in place.
 
 Learning is graded from easy to hard: a guided **7-step academy** teaches you to move objects first, then to create them with your own Rust code, the **Rust Trail Academy** takes you from `println!` to closures and drone fleets across 35 real-Rust lessons, and **Harvest Trials** turns everything you learned into 32 single-shift challenges across four leagues — each graded Bronze, Silver or Gold on how few actions your program needs.
 
 ## Quick start
 
-Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plus the usual GTK3/WebKitGTK development libraries for the desktop window.
+The restored Linux desktop needs Rust, a C linker, Node.js 22+, npm, GTK3/WebKitGTK, bubblewrap and util-linux. The optional native experiment also needs OpenGL 3.3 and X11 keyboard support.
 
 ### Desktop game (recommended)
 
@@ -16,7 +25,7 @@ Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plu
 ./desktop.sh
 ```
 
-`desktop.sh` rebuilds the web UI only when it is missing or stale, builds the `farm`, `farm_server` and `farm_desktop` release binaries offline, and opens **The Farmer Was Rewritten — Rust Edition** in its own native window (1500×950, resizable). The embedded server picks a free local port automatically, so it never clashes with a dev server; use `PORT=8787 ./desktop.sh` to pin one. `desktop/farm-rewritten.desktop` is a ready-made launcher entry you can copy into your applications folder.
+`desktop.sh` rebuilds the web UI only when it is missing or stale, builds the `farm`, `farm_server` and `farm_desktop` release binaries offline, and opens **The Farmer Was Rewritten — Rust Edition** in its own native window (1500×950, resizable). The desktop server uses a stable local port (8788) so browser-backed saves persist; set `PORT` explicitly to change it. `desktop/farm-rewritten.desktop` is a ready-made launcher entry you can copy into your applications folder.
 
 ### Browser mode
 
@@ -32,8 +41,8 @@ If the Rust dependencies are not already in your local Cargo cache, drop `--offl
 
 ```bash
 # terminal 1 — build & run the server
-cargo build --offline --release -p farm
-cargo build --offline --release -p farm_server
+cargo build --release -p farm
+cargo build --release -p farm_server
 ./target/release/farm_server
 
 # terminal 2 — rebuild the UI after frontend edits
@@ -47,7 +56,7 @@ The server serves the built UI from `web/dist` and falls back to `index.html` fo
 | --- | --- | --- |
 | `PORT` | `8787` | Local HTTP port (binds `127.0.0.1`). |
 | `FARM_RLIB` | `target/release/libfarm.rlib` (or debug) | Runtime library linked into your program. |
-| `FARM_CACHE_DIR` | `.farm-cache` | Compiled-program cache and temporary state/result files. |
+| `FARM_CACHE_DIR` | `.farm-cache` | Private per-run job directories (removed after completion). |
 | `FARM_WEB_DIST` | `web/dist` | Built frontend directory. |
 
 ## Guided academy: learn to move, then create
@@ -108,7 +117,7 @@ Click **Harvest Trials** in the header to open a second, separate campaign layer
 
 ## How the game works
 
-- **Real Rust, not a toy interpreter.** Your editor source is wrapped with a small entry shim and sent to the local server. `rustc` compiles it to a native binary linked with `farm::run_program`. Compiler errors come back as structured diagnostics with line/column positions; runtime panics come back as readable errors. Builds are cached by source hash and runtime metadata in `.farm-cache/build`.
+- **Real Rust, not a toy interpreter.** Your editor source is wrapped with a small entry shim and sent to the local server. `rustc` compiles it to a native binary linked with `farm::run_program`. Compiler errors come back as structured diagnostics with line/column positions; runtime panics come back as readable errors. Builds are isolated and use private, short-lived job directories; stale executable caching is disabled.
 - **A shift is 60 simulated seconds.** Actions cost 0.25 s (use-item actions cost `0.25 × 0.72`), sensors cost 0.05 s, both scaled by `0.88^Overclock`. Time advances when your program calls an action or sensor. State carries over from shift to shift.
 - **Async drones.** `spawn_drone(task)` starts child drones on OS threads with their own positions and task functions; `join()` waits for children. The shift ends for every drone at the bell. A safety budget stops runaway programs.
 - **Replay synced to your code.** For every call that advances the clock, the runtime records an execution-trace step (`line`, `col`, `api`, `kind`, simulated `t0`/`t1`, drone id, start and end tile) alongside the authoritative final state and event log. The frontend replays both on one simulated clock at 1× / 2× / 4× / 8×: the editor highlights the active statement, sweeps a tinted band and a moving gold caret through it as the call runs (with `D0` / `D1`… badges when several drones run together), while every drone glides, dips and pulses on those same tiles and chamfered outlines frame the active tiles. Helper drones fly in from off-field after `spawn_drone` and leave after finishing their task. Each drone banks along curved arcs with its nose turned into the direction of travel (the 45° baked heading snapped to the flight tangent), lifts over the board, dips into plantings, harvests and tills, and hovers with a gentle idle bob. Floating resource popups, per-tile growth interpolation, a shift log and a live output console follow the same timeline. **Skip** jumps to the bell and commits the final state.
@@ -195,9 +204,9 @@ Typical checks while developing:
 
 ```bash
 cd web && npx tsc -b && npm run build
-cargo build --offline --release -p farm
-cargo build --offline --release -p farm_server
-cargo build --offline --release -p farm_desktop
+cargo build --release -p farm
+cargo build --release -p farm_server
+cargo build --release -p farm_desktop
 
 # optional: re-bake the offline Blender art (Blender 4.x, Cycles CPU, no network)
 blender -b --python tools/blender/render_field_textures.py -- --out web/src/assets/field3d

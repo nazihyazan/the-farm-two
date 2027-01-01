@@ -876,50 +876,22 @@ function drawGround(
     }
   }
 
-  // Water: translucent cool sheen + little puddle glints.
+  // Damp earth darkens naturally; moisture dots retain the exact reading.
   if (water > 0.015) {
-    ctx.fillStyle = `rgba(62, 142, 186, ${0.08 + 0.2 * water})`;
+    ctx.fillStyle = `rgba(29, 37, 30, ${water * 0.18})`;
     ctx.fillRect(ix, iy, iw, iw);
-    poly(ctx, [[ix, iy + iw * 0.55], [ix + iw * 0.45, iy + iw], [ix, iy + iw]], `rgba(26, 86, 128, ${0.1 + 0.22 * water})`);
-    if (s >= 34) {
-      const puddles = water > 0.55 ? 3 : 2;
-      for (let k = 0; k < puddles; k++) {
-        const qx = ix + iw * (0.2 + hash01(x + k * 3, y + 21) * 0.6);
-        const qy = iy + iw * (0.2 + hash01(x + 11, y + k * 5) * 0.6);
-        const qr = iw * (0.05 + hash01(k + 2, x + y) * 0.04);
-        poly(
-          ctx,
-          [
-            [qx, qy - qr * 0.5],
-            [qx + qr, qy + qr * 0.08],
-            [qx + qr * 0.25, qy + qr * 0.55],
-            [qx - qr * 0.85, qy + qr * 0.14],
-          ],
-          `rgba(150, 218, 242, ${0.12 + water * 0.18})`,
-        );
-        poly(
-          ctx,
-          [
-            [qx - qr * 0.46, qy - qr * 0.1],
-            [qx + qr * 0.22, qy - qr * 0.18],
-            [qx - qr * 0.08, qy + qr * 0.16],
-          ],
-          `rgba(240, 252, 255, ${0.1 + water * 0.2})`,
-        );
-      }
-    }
   }
   ctx.restore();
 
   // Bevel: bright top/left edge, shaded bottom/right edge.
-  ctx.strokeStyle = isSoil ? P.soilBevelLight : P.grassBevelLight;
+  ctx.strokeStyle = 'rgba(245, 243, 218, 0.12)';
   ctx.lineWidth = Math.max(0.7, Math.min(1.6, s * 0.018));
   ctx.beginPath();
   ctx.moveTo(x0 + 0.4, y0 + w - 0.4);
   ctx.lineTo(x0 + 0.4, y0 + 0.4);
   ctx.lineTo(x0 + w - 0.4, y0 + 0.4);
   ctx.stroke();
-  ctx.strokeStyle = isSoil ? P.soilBevelDark : P.grassBevelDark;
+  ctx.strokeStyle = 'rgba(38, 49, 32, 0.2)';
   ctx.beginPath();
   ctx.moveTo(x0 + w - 0.4, y0 + 0.4);
   ctx.lineTo(x0 + w - 0.4, y0 + w - 0.4);
@@ -4110,10 +4082,10 @@ export interface MapView {
   zoom: number;
 }
 
-export const DEFAULT_MAP_VIEW: MapView = { yaw: -0.17, tilt: 0.62, zoom: 1.02 };
+export const DEFAULT_MAP_VIEW: MapView = { yaw: 0, tilt: 0.42, zoom: 1.0 };
 
 const MAP3D_WORLD = 1024;
-const MAP3D_CAM_D = 3.05;
+const MAP3D_CAM_D = 12;
 const MAP3D_STRIP_H = 6;
 
 interface ProjectedPoint {
@@ -4159,7 +4131,7 @@ function makeMapProjector(
   const sy = Math.sin(yaw);
   const ct = Math.cos(tilt);
   const st = Math.sin(tilt);
-  const thickness = clamp(worldGeo.field * 0.072, 7, 30);
+  const thickness = clamp(worldGeo.field * 0.018, 5, 12);
   const tNorm = (thickness * 2) / worldSize;
 
   const raw = (X: number, Y: number, Z: number) => {
@@ -4197,7 +4169,7 @@ function makeMapProjector(
   const availH = Math.max(40, height - padTop - padBottom);
   const fit =
     Math.min(availW / Math.max(0.001, maxX - minX), availH / Math.max(0.001, maxY - minY)) *
-    zoom;
+    zoom * (0.32 + 0.68 * Math.min(1, Math.sqrt(size / 8)));
   const tx = padX + availW / 2 - ((minX + maxX) / 2) * fit;
   const ty = padTop + availH / 2 - ((minY + maxY) / 2) * fit;
 
@@ -4297,134 +4269,12 @@ function getWorld3DCanvas(state: GameState, season: Season): HTMLCanvasElement {
   const g = canvas.getContext('2d')!;
   const size = state.size;
   const geo = getGeometry(W, W, size);
-  const P = SEASON_GROUND[season];
-
-  // Farmyard apron: seasonal meadow surrounding the field slab.
-  g.fillStyle = P.grassBaseA0;
+  // Quiet meadow margin and a thin plot edge keep crop states readable.
+  const meadow = { summer: '#829663', spring: '#8caa73', autumn: '#a69b73', winter: '#bdc8b7' };
+  g.fillStyle = meadow[season];
   g.fillRect(0, 0, W, W);
-  const grassImg = fieldArt(season, 'grass');
-  if (grassImg) {
-    const tilePx = clamp(geo.cell * 0.34, 30, 56);
-    const scale = tilePx / (grassImg.naturalWidth * 0.5);
-    g.save();
-    const pat = g.createPattern(grassImg, 'repeat');
-    if (pat) {
-      g.translate(W * 0.5, W * 0.5);
-      g.rotate(-0.035);
-      g.scale(scale, scale);
-      g.translate(-W * 0.5, -W * 0.5);
-      g.fillStyle = pat;
-      g.fillRect(-W, -W, W * 3, W * 3);
-    }
-    g.restore();
-    const wash = g.createRadialGradient(W * 0.5, W * 0.48, W * 0.1, W * 0.5, W * 0.5, W * 0.7);
-    wash.addColorStop(0, 'rgba(255, 244, 200, 0.08)');
-    wash.addColorStop(0.68, 'rgba(0, 0, 0, 0)');
-    wash.addColorStop(1, 'rgba(10, 20, 12, 0.15)');
-    g.fillStyle = wash;
-    g.fillRect(0, 0, W, W);
-  } else {
-    g.fillStyle = P.grassBaseA1;
-    g.fillRect(0, 0, W, W);
-  }
-
-  // Scattered apron details: tufts, flowers, pebbles around the border.
-  const rim = clamp(geo.field * 0.016, 3.5, 8);
-  const outer = { x0: geo.ox - rim, y0: geo.oy - rim, x1: geo.ox + geo.field + rim, y1: geo.oy + geo.field + rim };
-  const borderDetails = 46;
-  for (let i = 0; i < borderDetails; i++) {
-    const sidePick = i % 4;
-    let wx = 0;
-    let wy = 0;
-    if (sidePick === 0) {
-      wx = hash01(i * 7 + 1, 5) * W;
-      wy = hash01(i * 3 + 2, 11) * Math.max(12, outer.y0 - 2);
-    } else if (sidePick === 1) {
-      wx = hash01(i * 5 + 4, 17) * W;
-      wy = outer.y1 + 2 + hash01(i * 9 + 3, 23) * Math.max(12, W - outer.y1 - 4);
-    } else if (sidePick === 2) {
-      wx = hash01(i * 11 + 6, 29) * Math.max(12, outer.x0 - 2);
-      wy = hash01(i * 13 + 7, 31) * W;
-    } else {
-      wx = outer.x1 + 2 + hash01(i * 15 + 8, 37) * Math.max(12, W - outer.x1 - 4);
-      wy = hash01(i * 17 + 9, 41) * W;
-    }
-    const r = 2.5 + hash01(i * 19, 43) * 4.2;
-    const kind = i % 5;
-    if (kind === 0) {
-      // Flower cluster
-      const petalColors =
-        season === 'spring'
-          ? ['#ffd0e0', '#fff2b0', '#ffffff', '#ffb3d1']
-          : season === 'autumn'
-            ? ['#f4a640', '#e9c15a', '#d97a37', '#ffe6a0']
-            : season === 'winter'
-              ? ['#ffffff', '#dcecf7', '#c8deef']
-              : ['#fff4c8', '#ffd166', '#f7a8c8', '#ffffff'];
-      const petals = 5;
-      const col = petalColors[i % petalColors.length];
-      for (let k = 0; k < petals; k++) {
-        const a = (k / petals) * TAU + i;
-        const px = wx + Math.cos(a) * r * 1.1;
-        const py = wy + Math.sin(a) * r * 0.72;
-        diamond(g, px, py, r * 0.72, r * 0.54, col);
-      }
-      diamond(g, wx, wy, r * 0.46, r * 0.38, season === 'winter' ? '#f4f9fc' : '#f0b03a');
-    } else if (kind === 1 || kind === 2) {
-      // Grass tuft / clover
-      const colA = P.bladeA;
-      const colB = P.bladeB;
-      for (let k = 0; k < 3; k++) {
-        const dx = (k - 1) * r * 0.55;
-        poly(
-          g,
-          [
-            [wx + dx - r * 0.34, wy],
-            [wx + dx + r * 0.34, wy],
-            [wx + dx + (hash01(i + k, 3) - 0.5) * r * 0.7, wy - r * (1.2 + k * 0.3)],
-          ],
-          k % 2 ? colA : colB,
-        );
-      }
-    } else if (kind === 3) {
-      // Pebble
-      poly(
-        g,
-        [
-          [wx - r, wy + r * 0.35],
-          [wx - r * 0.35, wy - r * 0.45],
-          [wx + r * 0.55, wy - r * 0.3],
-          [wx + r, wy + r * 0.4],
-        ],
-        season === 'winter' ? '#dbe6ee' : '#8b8f92',
-      );
-      poly(
-        g,
-        [
-          [wx - r * 0.35, wy - r * 0.45],
-          [wx + r * 0.55, wy - r * 0.3],
-          [wx + r * 0.1, wy + r * 0.1],
-        ],
-        season === 'winter' ? '#f6fbff' : '#b8b6ac',
-      );
-    } else {
-      // Seasonal leaf / snow tuft
-      const col = season === 'winter' ? '#f6fbff' : season === 'autumn' ? '#d98a2f' : '#7eb33a';
-      poly(
-        g,
-        [
-          [wx, wy - r],
-          [wx + r * 0.72, wy],
-          [wx, wy + r * 0.55],
-          [wx - r * 0.72, wy],
-        ],
-        col,
-      );
-    }
-  }
-
-  // Field frame top face (no baked front wall: the slab is extruded in 3D).
-  drawFieldFrame(g, geo, season, { wall: false, ticks: false, shadow: false });
+  g.fillStyle = '#667551';
+  g.fillRect(geo.ox - 3, geo.oy - 3, geo.field + 6, geo.field + 6);
 
   // Ground tiles.
   for (let i = 0; i < state.tiles.length; i++) {
@@ -4436,7 +4286,7 @@ function getWorld3DCanvas(state: GameState, season: Season): HTMLCanvasElement {
     g.drawImage(sprite, px, py, geo.cell, geo.cell);
   }
 
-  drawFieldAtmosphere(g, geo, W, W, 1, season);
+  // Ground lighting is baked into the atlas; avoid a second decorative wash.
 
   world3dCanvas = canvas;
   world3dKey = key;
@@ -4482,8 +4332,8 @@ function getBoard3DCanvas(
   g.translate(cx, cy);
   g.scale(1, 0.2);
   const shadowGrad = g.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx);
-  shadowGrad.addColorStop(0, 'rgba(5, 14, 20, 0.5)');
-  shadowGrad.addColorStop(0.55, 'rgba(5, 14, 20, 0.28)');
+  shadowGrad.addColorStop(0, 'rgba(5, 14, 20, 0.18)');
+  shadowGrad.addColorStop(0.55, 'rgba(5, 14, 20, 0.08)');
   shadowGrad.addColorStop(1, 'rgba(5, 14, 20, 0)');
   g.fillStyle = shadowGrad;
   g.beginPath();
@@ -4641,29 +4491,8 @@ interface PropPlacement {
 }
 
 const PROPS3D: PropPlacement[] = [
-  { kind: 'haybale', u: 0.032, v: 0.21, scale: 0.56 },
-  { kind: 'signpost', u: 0.10, v: 0.046, scale: 0.44, flip: true },
-  { kind: 'flowers', u: 0.26, v: 0.042, scale: 0.3 },
-  { kind: 'fence', u: 0.43, v: 0.038, scale: 0.42 },
-  { kind: 'flowers', u: 0.61, v: 0.04, scale: 0.28 },
-  { kind: 'scarecrow', u: 0.86, v: 0.105, scale: 0.6 },
-  { kind: 'crate', u: 0.962, v: 0.21, scale: 0.42 },
-  { kind: 'barrel', u: 0.964, v: 0.34, scale: 0.38 },
-  { kind: 'well', u: 0.958, v: 0.53, scale: 0.52 },
-  { kind: 'mushrooms', u: 0.968, v: 0.68, scale: 0.27 },
-  { kind: 'trough', u: 0.956, v: 0.79, scale: 0.46 },
-  { kind: 'cart', u: 0.82, v: 0.968, scale: 0.56 },
-  { kind: 'pumpkins', u: 0.635, v: 0.975, scale: 0.36 },
-  { kind: 'pebbles', u: 0.52, v: 0.976, scale: 0.3 },
-  { kind: 'fence', u: 0.39, v: 0.972, scale: 0.36 },
-  { kind: 'rocks', u: 0.24, v: 0.965, scale: 0.28 },
-  { kind: 'beehive', u: 0.16, v: 0.968, scale: 0.46 },
-  { kind: 'rocks', u: 0.038, v: 0.91, scale: 0.24 },
-  { kind: 'sack', u: 0.048, v: 0.8, scale: 0.4, flip: true },
-  { kind: 'flowers', u: 0.032, v: 0.63, scale: 0.3 },
-  { kind: 'mushrooms', u: 0.06, v: 0.37, scale: 0.25 },
-  { kind: 'pebbles', u: 0.036, v: 0.47, scale: 0.24 },
-  { kind: 'flowers', u: 0.73, v: 0.036, scale: 0.27 },
+  { kind: 'signpost', u: 0.065, v: 0.055, scale: 0.4 },
+  { kind: 'crate', u: 0.955, v: 0.93, scale: 0.38 },
 ];
 
 function drawProp3D(

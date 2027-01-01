@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch The Farmer Was Rewritten as a native desktop game window.
 #
-#   ./desktop.sh              normal launch (embedded server on a free port)
+#   ./desktop.sh              normal launch (embedded server on port 8788)
 #   PORT=8787 ./desktop.sh    force a specific port
 #
 # Rebuilds the web UI only when it is missing or older than its sources, then

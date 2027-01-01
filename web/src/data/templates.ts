@@ -39,7 +39,7 @@ function cropLoop(plant: string, extra = ''): string {
   return `${GRID_LOOP_HEAD}                ${extra}if can_harvest() {
                     harvest();
                 }
-                if get_entity_type() == Some(Entity::DeadPumpkin) {
+                if get_entity_type() == Some(Entity::DeadSquash) {
                     till();
                 }
                 if get_entity_type().is_none() {
@@ -90,9 +90,9 @@ ${GRID_LOOP_TAIL}`,
   },
   {
     id: 'carrot',
-    name: 'Carrot patch',
+    name: 'Beet patch',
     description: 'Till grassland into soil and sow carrots everywhere.',
-    code: cropLoop('Carrot'),
+    code: cropLoop('Beet'),
   },
   {
     id: 'carrot_water',
@@ -105,7 +105,7 @@ ${GRID_LOOP_TAIL}`,
                     if get_ground_type() == Ground::Grassland {
                         till();
                     }
-                    plant(Entity::Carrot);
+                    plant(Entity::Beet);
                 } else if get_water() < 0.8 {
                     use_item(Item::Water);
                 }
@@ -113,15 +113,15 @@ ${GRID_LOOP_TAIL}`,
   },
   {
     id: 'pumpkin',
-    name: 'Pumpkin patch',
+    name: 'Squash patch',
     description: 'Sow pumpkins and clear out any that rot.',
-    code: cropLoop('Pumpkin'),
+    code: cropLoop('Squash'),
   },
   {
     id: 'sunflower',
-    name: 'Sunflower field',
+    name: 'Flax field',
     description: 'Cover the farm in sunflowers for Power.',
-    code: cropLoop('Sunflower'),
+    code: cropLoop('Flax'),
   },
   {
     id: 'cactus',
@@ -163,14 +163,14 @@ fn main() {
   },
   {
     id: 'guild',
-    name: 'Sunflower guild',
-    description: 'Checkerboard Sunflowers and Carrots: cut blooms first, then roots, then re-sow.',
+    name: 'Flax guild',
+    description: 'Checkerboard Flax and Beets: cut blooms first, then roots, then re-sow.',
     code: `use farm::*;
 
 fn main() {
     loop {
         let size = get_world_size();
-        // Pass 1: Sunflowers only (even parity) while every Carrot companion lives.
+        // Pass 1: Flax only (even parity) while every Beet companion lives.
         for _ in 0..size {
             for _ in 0..size {
                 if (get_pos_x() + get_pos_y()) % 2 == 0 && can_harvest() {
@@ -180,7 +180,7 @@ fn main() {
             }
             move_dir(Direction::North);
         }
-        // Pass 2: Carrots only (odd parity).
+        // Pass 2: Beets only (odd parity).
         for _ in 0..size {
             for _ in 0..size {
                 if (get_pos_x() + get_pos_y()) % 2 != 0 && can_harvest() {
@@ -198,9 +198,9 @@ fn main() {
                         till();
                     }
                     if (get_pos_x() + get_pos_y()) % 2 == 0 {
-                        plant(Entity::Sunflower);
+                        plant(Entity::Flax);
                     } else {
-                        plant(Entity::Carrot);
+                        plant(Entity::Beet);
                     }
                 }
                 move_dir(Direction::East);
@@ -285,7 +285,7 @@ fn main() {
   {
     id: 'rotation',
     name: 'Crop rotation',
-    description: 'Alternate Grass and Carrots on every tile to claim the rotation bonus.',
+    description: 'Alternate Grass and Beets on every tile to claim the rotation bonus.',
     code: `use farm::*;
 
 fn main() {
@@ -301,14 +301,14 @@ fn main() {
                     harvest();
                 }
                 if get_entity_type().is_none() {
-                    // Alternate Carrot → Grass; everything else → Carrot.
-                    if prev == Some(Entity::Carrot) {
+                    // Alternate Beet → Grass; everything else → Beet.
+                    if prev == Some(Entity::Beet) {
                         plant(Entity::Grass);
-                    } else if num_unlocked(Unlock::Carrots) > 0 {
+                    } else if num_unlocked(Unlock::Beets) > 0 {
                         if get_ground_type() == Ground::Grassland {
                             till();
                         }
-                        plant(Entity::Carrot);
+                        plant(Entity::Beet);
                     } else {
                         plant(Entity::Grass);
                     }

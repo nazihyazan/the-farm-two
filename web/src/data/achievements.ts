@@ -114,8 +114,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'pumpkin-architect',
     group: 'farm',
-    title: 'Pumpkin Architect',
-    description: 'Fuse a 3×3 Pumpkin square in one harvest.',
+    title: 'Squash Architect',
+    description: 'Fuse a 3×3 Squash square in one harvest.',
     measure: (c) => count(c.state.stats.max_fusion ?? 0, 9),
   },
   {

@@ -235,14 +235,14 @@ fn main() {
     concept: 'else if',
     summary: 'Classify four tiles as grass, root, empty, or still growing.',
     objective:
-      'Walk the 4 tiles of the top row and print one label each: `grass` for ripe Grass, `root` for a ripe Carrot, `empty` for no crop, and `growing` for a crop that is not ready to harvest yet. The row holds ripe grass, ripe carrot, empty Soil, and unripe grass — print `grass`, `root`, `empty`, `growing`.',
+      'Walk the 4 tiles of the top row and print one label each: `grass` for ripe Grass, `root` for a ripe Beet, `empty` for no crop, and `growing` for a crop that is not ready to harvest yet. The row holds ripe grass, ripe carrot, empty Soil, and unripe grass — print `grass`, `root`, `empty`, `growing`.',
     starter: `use farm::*;
 
 fn main() {
     for _ in 0..4 {
         match get_entity_type() {
             Some(Entity::Grass) => println!("grass"),
-            Some(Entity::Carrot) => println!("root"),
+            Some(Entity::Beet) => println!("root"),
             None => println!("empty"),
             _ => println!("other"),
         }
@@ -261,7 +261,7 @@ fn main() {
             println!("growing");
         } else if entity == Some(Entity::Grass) {
             println!("grass");
-        } else if entity == Some(Entity::Carrot) {
+        } else if entity == Some(Entity::Beet) {
             println!("root");
         } else {
             println!("unknown");
@@ -307,7 +307,7 @@ fn main() {
     concept: 'match',
     summary: 'Use match on Option<Entity> to harvest grass, trees, and carrots by kind.',
     objective:
-      'The top row holds ripe Grass, Tree, Carrot, and an empty Soil tile. Use `match` on `get_entity_type()`: harvest Grass and print `cut`, harvest Tree and print `chop`, harvest Carrot and print `pick`, and print `leave` for anything else.',
+      'The top row holds ripe Grass, Tree, Beet, and an empty Soil tile. Use `match` on `get_entity_type()`: harvest Grass and print `cut`, harvest Tree and print `chop`, harvest Beet and print `pick`, and print `leave` for anything else.',
     starter: `use farm::*;
 
 fn main() {
@@ -338,7 +338,7 @@ fn main() {
                 harvest();
                 println!("chop");
             }
-            Some(Entity::Carrot) => {
+            Some(Entity::Beet) => {
                 harvest();
                 println!("pick");
             }
@@ -349,15 +349,15 @@ fn main() {
 }
 `,
     hints: [
-      'The starter forgets Carrot entirely, so the carrot tile falls through to leave.',
-      'match get_entity_type() gives you Option<Entity>: match Some(Entity::Grass), Some(Entity::Tree), Some(Entity::Carrot), and use _ for everything else.',
+      'The starter forgets Beet entirely, so the carrot tile falls through to leave.',
+      'match get_entity_type() gives you Option<Entity>: match Some(Entity::Grass), Some(Entity::Tree), Some(Entity::Beet), and use _ for everything else.',
       'Each arm returns a value or runs a block; the wildcard _ catches the empty tile.',
-      'Trees give 2 Wood and Carrots give 1 Carrot at the base research level.',
+      'Trees give 2 Wood and Beets give 1 Beet at the base research level.',
     ],
     goals: [
       'Prints `cut`, `chop`, `pick`, `leave` in order',
-      'Harvests the grass, tree, and carrot for 1 Hay, 2 Wood, and 1 Carrot',
-      'Uses `match` with arms for `Some(Entity::Tree)` and `Some(Entity::Carrot)`',
+      'Harvests the grass, tree, and carrot for 1 Hay, 2 Wood, and 1 Beet',
+      'Uses `match` with arms for `Some(Entity::Tree)` and `Some(Entity::Beet)`',
     ],
     spec: {
       size: 4,
@@ -377,7 +377,7 @@ fn main() {
         statOf(e.state, 'total_harvests') === 3,
       srcMatches(e.src, /\bmatch\b/) &&
         srcMatches(e.src, /Some\s*\(\s*Entity::Tree\s*\)/) &&
-        srcMatches(e.src, /Some\s*\(\s*Entity::Carrot\s*\)/),
+        srcMatches(e.src, /Some\s*\(\s*Entity::(?:Beet|Carrot)\s*\)/),
     ],
   },
   {

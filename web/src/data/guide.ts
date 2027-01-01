@@ -60,9 +60,9 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     eyebrow: 'Chapter 05',
     title: 'Timber & taters',
     description:
-      'Unlock Trees and Carrots. Carrots need tilled Soil, so harvest any wild grass first, then till and plant.',
+      'Unlock Trees and Beets. Beets need tilled Soil, so harvest any wild grass first, then till and plant.',
     goal: (s) => lvl(s, 'trees') >= 1 && lvl(s, 'carrots') >= 1,
-    progress: (s) => `Trees Lv ${lvl(s, 'trees')} · Carrots Lv ${lvl(s, 'carrots')}`,
+    progress: (s) => `Trees Lv ${lvl(s, 'trees')} · Beets Lv ${lvl(s, 'carrots')}`,
     templateId: 'carrot',
     tip: 'till() flips Grassland to Soil and back. It refuses to run while a living plant is on the tile.',
   },
@@ -80,11 +80,11 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
   {
     id: 'pumpkin-season',
     eyebrow: 'Chapter 07',
-    title: 'Pumpkin season',
+    title: 'Squash season',
     description:
-      'Unlock Pumpkins. Ripe pumpkins that fill a k×k square fuse; harvesting any of them clears the square and pays k² × min(k, 6) × level (k³ up to 6×6). About one in five pumpkins is doomed and rots — clear DeadPumpkin with till().',
+      'Unlock Squashes. Ripe pumpkins that fill a k×k square fuse; harvesting any of them clears the square and pays k² × min(k, 6) × level (k³ up to 6×6). About one in five pumpkins is doomed and rots — clear DeadSquash with till().',
     goal: (s) => lvl(s, 'pumpkins') >= 1,
-    progress: (s) => `Best fusion ${s.stats.max_fusion ?? 0} · Pumpkins ${amountOf(s, 'pumpkin')}`,
+    progress: (s) => `Best fusion ${s.stats.max_fusion ?? 0} · Squashes ${amountOf(s, 'pumpkin')}`,
     templateId: 'pumpkin',
   },
   {
@@ -92,9 +92,9 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     eyebrow: 'Chapter 08',
     title: 'Solar power',
     description:
-      'Unlock Sunflowers to generate Power. Every sunflower rolls 7–15 petals. With 10+ ripe sunflowers on the field, harvesting one with the maximum petal count pays 5×.',
+      'Unlock Flax to generate Power. Every sunflower rolls 7–15 petals. With 10+ ripe sunflowers on the field, harvesting one with the maximum petal count pays 5×.',
     goal: (s) => lvl(s, 'sunflowers') >= 1,
-    progress: (s) => `Sunflowers Lv ${lvl(s, 'sunflowers')} · Power ${amountOf(s, 'power')}`,
+    progress: (s) => `Flax Lv ${lvl(s, 'sunflowers')} · Power ${amountOf(s, 'power')}`,
     templateId: 'sunflower',
     tip: 'measure() returns petals for a sunflower, size for a cactus and square area (k²) for a ripe pumpkin.',
   },
@@ -114,7 +114,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     eyebrow: 'Chapter 10',
     title: 'Companion planting',
     description:
-      'Unlock Polyculture. get_companion() reveals the neighbour each crop wants: Grass→Carrot, Carrot→Bush, Bush→Grass, Tree→Bush, Sunflower→Carrot. Harvest beside that companion for bonus yield.',
+      'Unlock Polyculture. get_companion() reveals the neighbour each crop wants: Grass→Beet, Beet→Bush, Bush→Grass, Tree→Bush, Flax→Beet. Harvest beside that companion for bonus yield.',
     goal: (s) => lvl(s, 'polyculture') >= 1,
     progress: (s) => `Polyculture Lv ${lvl(s, 'polyculture')}`,
     tip: 'The companion direction is fixed per tile: (x × 3 + y × 5) mod 4 maps to North, East, South, West.',

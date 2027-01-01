@@ -207,22 +207,22 @@ fn main() {
     league: 1,
     title: 'First Furrow',
     concept: 'carrots + waiting',
-    summary: 'Grow your first Carrot crop from bare grassland.',
+    summary: 'Grow your first Beet crop from bare grassland.',
     objective:
-      'Carrots need Soil and time. Till all four tiles, plant `Entity::Carrot` on each, wait until every crop is ripe, then harvest the full crop. Four Carrots × 2 yield = 8 Carrot in the silo.',
+      'Beets need Soil and time. Till all four tiles, plant `Entity::Beet` on each, wait until every crop is ripe, then harvest the full crop. Four Beets × 2 yield = 8 Beet in the silo.',
     starter: `use farm::*;
 
 fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             harvest();
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
     }
-    println!("carrots={}", num_items(Item::Carrot));
+    println!("carrots={}", num_items(Item::Beet));
 }
 `,
     solution: `use farm::*;
@@ -231,7 +231,7 @@ fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
@@ -252,7 +252,7 @@ fn main() {
       'Split the work into two passes: first till and plant every tile, then walk the plot again and harvest.',
       'Each `can_harvest()` call lets a little time pass. `while !can_harvest() {}` waits on a tile until it is ripe, and then `harvest()` succeeds.',
     ],
-    goals: ['Plant Carrot on all 4 tiles', 'All 4 tiles are Soil', 'Harvest all 4 Carrots (8 Carrot banked)'],
+    goals: ['Plant Beet on all 4 tiles', 'All 4 tiles are Soil', 'Harvest all 4 Beets (8 Beet banked)'],
     spec: { size: 2, ground: 'grassland', bare: -30, unlocks: { plant: 1, carrots: 1 } },
     evaluate: (e) => [statOf(e.state, 'plants_planted') >= 4, allGround(e.state, 'soil'), harvestedOf(e.state, 'carrot') >= 8 && itemOf(e.state, 'carrot') >= 8 && statOf(e.state, 'total_harvests') >= 4],
     gold: 118,
@@ -484,16 +484,16 @@ fn main() {
     league: 2,
     title: 'Watered Clock',
     concept: 'use_item(Water)',
-    summary: 'Beat the dry clock by watering thirsty Carrots.',
+    summary: 'Beat the dry clock by watering thirsty Beets.',
     objective:
-      'Harvest all 4 Carrots (8 Carrot) **within 9.5 simulated seconds**. Dry Soil grows Carrots at 1.0× — too slow. Watering Lv 1 adds +0.37 moisture with `use_item(Item::Water)`, pushing growth up to about 1.5×.',
+      'Harvest all 4 Beets (8 Beet) **within 9.5 simulated seconds**. Dry Soil grows Beets at 1.0× — too slow. Watering Lv 1 adds +0.37 moisture with `use_item(Item::Water)`, pushing growth up to about 1.5×.',
     starter: `use farm::*;
 
 fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
@@ -507,7 +507,7 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrots={}", num_items(Item::Carrot));
+    println!("carrots={}", num_items(Item::Beet));
 }
 `,
     solution: `use farm::*;
@@ -516,7 +516,7 @@ fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             use_item(Item::Water);
             move_dir(Direction::East);
         }
@@ -531,15 +531,15 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrots={}", num_items(Item::Carrot));
+    println!("carrots={}", num_items(Item::Beet));
 }
 `,
     hints: [
-      'Run the starter first: the Carrots do grow, but the dry plot takes about 10.4 seconds — over the 9.5-second limit.',
-      'Growth rate is `0.6 + 1.35 × water`. Right after `plant(Entity::Carrot);` add `use_item(Item::Water);` to jump the tile’s moisture from 0.30 to 0.67.',
+      'Run the starter first: the Beets do grow, but the dry plot takes about 10.4 seconds — over the 9.5-second limit.',
+      'Growth rate is `0.6 + 1.35 × water`. Right after `plant(Entity::Beet);` add `use_item(Item::Water);` to jump the tile’s moisture from 0.30 to 0.67.',
       'Water every tile right after planting. The whole wet crop is harvested around 8.6 seconds — under the 9.5-second goal.',
     ],
-    goals: ['Harvest all 4 Carrots (8 Carrot banked)', 'Finish within 9.5 simulated seconds', 'Water the Carrots with `use_item(Item::Water)`'],
+    goals: ['Harvest all 4 Beets (8 Beet banked)', 'Finish within 9.5 simulated seconds', 'Water the Beets with `use_item(Item::Water)`'],
     spec: { size: 2, ground: 'grassland', bare: -30, unlocks: { plant: 1, carrots: 1, watering: 1 } },
     evaluate: (e) => [itemOf(e.state, 'carrot') >= 8 && statOf(e.state, 'total_harvests') >= 4, e.meta.time_end <= 9.5, /use_item\s*\(\s*Item::Water\s*\)/.test(e.src)],
     gold: 72,
@@ -551,16 +551,16 @@ fn main() {
     league: 2,
     title: 'Weird Harvest',
     concept: 'use_item(Fertilizer)',
-    summary: 'Fertilize Carrots to speed them up and harvest Weird Substance.',
+    summary: 'Fertilize Beets to speed them up and harvest Weird Substance.',
     objective:
-      'Fertilizer Lv 1 instantly adds 2.25s of growth to a living crop and marks it. A fertilized crop drops Weird Substance worth half its yield (at least 1). Fertilize all four Carrots, harvest 8 Carrot and collect 4 Weird Substance.',
+      'Fertilizer Lv 1 instantly adds 2.25s of growth to a living crop and marks it. A fertilized crop drops Weird Substance worth half its yield (at least 1). Fertilize all four Beets, harvest 8 Beet and collect 4 Weird Substance.',
     starter: `use farm::*;
 
 fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
@@ -574,7 +574,7 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrots={} weird={}", num_items(Item::Carrot), num_items(Item::WeirdSubstance));
+    println!("carrots={} weird={}", num_items(Item::Beet), num_items(Item::WeirdSubstance));
 }
 `,
     solution: `use farm::*;
@@ -583,7 +583,7 @@ fn main() {
     for _ in 0..2 {
         for _ in 0..2 {
             till();
-            plant(Entity::Carrot);
+            plant(Entity::Beet);
             use_item(Item::Fertilizer);
             move_dir(Direction::East);
         }
@@ -598,15 +598,15 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrots={} weird={}", num_items(Item::Carrot), num_items(Item::WeirdSubstance));
+    println!("carrots={} weird={}", num_items(Item::Beet), num_items(Item::WeirdSubstance));
 }
 `,
     hints: [
-      'The starter harvests 8 Carrot, but unfertilized crops never drop Weird Substance — `weird=0`.',
+      'The starter harvests 8 Beet, but unfertilized crops never drop Weird Substance — `weird=0`.',
       'Add `use_item(Item::Fertilizer);` while standing on each planted tile. It only works on a living, immature crop, so call it right after planting.',
-      'A fertilized crop is marked for life: when harvested, it drops `(yield / 2).max(1)` Weird Substance. Each Carrot yields 2, so you get 1 Weird Substance per tile — 4 in total.',
+      'A fertilized crop is marked for life: when harvested, it drops `(yield / 2).max(1)` Weird Substance. Each Beet yields 2, so you get 1 Weird Substance per tile — 4 in total.',
     ],
-    goals: ['Harvest 4 Carrots (8 Carrot banked)', 'Collect 4 Weird Substance from fertilized crops'],
+    goals: ['Harvest 4 Beets (8 Beet banked)', 'Collect 4 Weird Substance from fertilized crops'],
     spec: { size: 2, ground: 'grassland', bare: -30, unlocks: { plant: 1, carrots: 1, fertilizer: 1 } },
     evaluate: (e) => [itemOf(e.state, 'carrot') >= 8 && statOf(e.state, 'total_harvests') >= 4, itemOf(e.state, 'weird_substance') >= 4 && statOf(e.state, 'total_harvests') >= 4],
     gold: 68,
@@ -616,11 +616,11 @@ fn main() {
   {
     id: 'pumpkin-square',
     league: 2,
-    title: 'Pumpkin Square',
-    concept: "get_entity_type + DeadPumpkin",
-    summary: 'Grow a fused 2×2 Pumpkin cluster and survive pumpkin rot.',
+    title: 'Squash Square',
+    concept: "get_entity_type + DeadSquash",
+    summary: 'Grow a fused 2×2 Squash cluster and survive pumpkin rot.',
     objective:
-      'Ripe Pumpkins in a touching square fuse at harvest: a 2×2 cluster (side k = 2) pays k² × min(k, 6) = 8 Pumpkin in one harvest. But one in five seeds is doomed and rots into a `DeadPumpkin` at maturity. Grow a healthy 2×2 square at the corner, replacing any rotted seed, then harvest it for 8 Pumpkin.',
+      'Ripe Squashes in a touching square fuse at harvest: a 2×2 cluster (side k = 2) pays k² × min(k, 6) = 8 Squash in one harvest. But one in five seeds is doomed and rots into a `DeadSquash` at maturity. Grow a healthy 2×2 square at the corner, replacing any rotted seed, then harvest it for 8 Squash.',
     starter: `use farm::*;
 
 fn go_to(x: u32, y: u32) {
@@ -643,13 +643,13 @@ fn main() {
     for x in 0..2 {
         for y in 0..2 {
             go_to(x * 2, y * 2);
-            plant(Entity::Pumpkin);
+            plant(Entity::Squash);
         }
     }
     for x in 0..2 {
         for y in 0..2 {
             go_to(x * 2, y * 2);
-            while get_entity_type() == Some(Entity::Pumpkin) && !can_harvest() {
+            while get_entity_type() == Some(Entity::Squash) && !can_harvest() {
             }
             harvest();
         }
@@ -677,7 +677,7 @@ fn plant_square() {
     for x in 0..2 {
         for y in 0..2 {
             go_to(x, y);
-            plant(Entity::Pumpkin);
+            plant(Entity::Squash);
         }
     }
 }
@@ -685,13 +685,13 @@ fn plant_square() {
 fn main() {
     plant_square();
     loop {
-        // Wait until no tile in the square is still a growing Pumpkin.
+        // Wait until no tile in the square is still a growing Squash.
         loop {
             let mut growing = false;
             for x in 0..2 {
                 for y in 0..2 {
                     go_to(x, y);
-                    if get_entity_type() == Some(Entity::Pumpkin) && !can_harvest() {
+                    if get_entity_type() == Some(Entity::Squash) && !can_harvest() {
                         growing = true;
                     }
                 }
@@ -700,13 +700,13 @@ fn main() {
                 break;
             }
         }
-        // Replace any seed that rotted into a DeadPumpkin.
+        // Replace any seed that rotted into a DeadSquash.
         let mut rotted = false;
         for x in 0..2 {
             for y in 0..2 {
                 go_to(x, y);
-                if get_entity_type() == Some(Entity::DeadPumpkin) {
-                    plant(Entity::Pumpkin);
+                if get_entity_type() == Some(Entity::DeadSquash) {
+                    plant(Entity::Squash);
                     rotted = true;
                 }
             }
@@ -717,15 +717,15 @@ fn main() {
     }
     go_to(0, 0);
     harvest();
-    println!("pumpkins={}", num_items(Item::Pumpkin));
+    println!("pumpkins={}", num_items(Item::Squash));
 }
 `,
     hints: [
-      'The starter spaces its pumpkins two tiles apart, so every harvest is a single 1×1 Pumpkin (1 Pumpkin each).',
-      'Plant four Pumpkins on a touching 2×2 block, e.g. `(0,0) (1,0) (0,1) (1,1)`. Ripe neighbours fuse into a square when you harvest any tile in it.',
-      'A seed can be doomed: at maturity it becomes `DeadPumpkin`. After the square matures, scan the 4 tiles; for every `Entity::DeadPumpkin` plant a fresh `Entity::Pumpkin` and wait again. When no rotted tiles remain, harvest at `(0,0)` — a 2×2 square pays 8 Pumpkin (check `max_fusion` = 4 in the results).',
+      'The starter spaces its pumpkins two tiles apart, so every harvest is a single 1×1 Squash (1 Squash each).',
+      'Plant four Squashes on a touching 2×2 block, e.g. `(0,0) (1,0) (0,1) (1,1)`. Ripe neighbours fuse into a square when you harvest any tile in it.',
+      'A seed can be doomed: at maturity it becomes `DeadSquash`. After the square matures, scan the 4 tiles; for every `Entity::DeadSquash` plant a fresh `Entity::Squash` and wait again. When no rotted tiles remain, harvest at `(0,0)` — a 2×2 square pays 8 Squash (check `max_fusion` = 4 in the results).',
     ],
-    goals: ['Grow a fused 2×2 Pumpkin square (`max_fusion` ≥ 4)', 'Harvest the square for 8 Pumpkin'],
+    goals: ['Grow a fused 2×2 Squash square (`max_fusion` ≥ 4)', 'Harvest the square for 8 Squash'],
     spec: { size: 4, ground: SOIL4, unlocks: { plant: 1, pumpkins: 1 } },
     evaluate: (e) => [statOf(e.state, 'max_fusion') >= 4, statOf(e.state, 'total_harvests') >= 1 && harvestedOf(e.state, 'pumpkin') >= 8 && itemOf(e.state, 'pumpkin') >= 8],
     gold: 72,
@@ -736,15 +736,15 @@ fn main() {
     id: 'power-plant',
     league: 2,
     title: 'Power Plant',
-    concept: 'Sunflower + Power',
-    summary: 'Fill the plot with Sunflowers for a burst of Power.',
+    concept: 'Flax + Power',
+    summary: 'Fill the plot with Flax for a burst of Power.',
     objective:
-      'Sunflowers research is level 1: every mature Sunflower pays 2 + 2 × level = 4 Power. Plant `Entity::Sunflower` on all 16 Soil tiles, wait for them to bloom and harvest all 16 for at least 64 Power.',
+      'Flax research is level 1: every mature Flax pays 2 + 2 × level = 4 Power. Plant `Entity::Flax` on all 16 Soil tiles, wait for them to bloom and harvest all 16 for at least 64 Power.',
     starter: `use farm::*;
 
 fn main() {
     for _ in 0..4 {
-        plant(Entity::Sunflower);
+        plant(Entity::Flax);
         move_dir(Direction::East);
     }
     for _ in 0..4 {
@@ -761,7 +761,7 @@ fn main() {
 fn main() {
     for _ in 0..4 {
         for _ in 0..4 {
-            plant(Entity::Sunflower);
+            plant(Entity::Flax);
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
@@ -779,11 +779,11 @@ fn main() {
 }
 `,
     hints: [
-      'The starter only fills the bottom row — 4 Sunflowers × 4 Power = 16 Power.',
-      'Plant with nested 4×4 loops, exactly like the harvest sweep. Sunflowers need Soil; this plot is already tilled.',
-      'Sunflowers take 5 seconds to bloom. Wait with `while !can_harvest() {}` and harvest all 16. Bonus: a field of 10+ bloomed Sunflowers can trigger a ×5 Solar Bloom on maximum-petal blooms — any extra Power only helps.',
+      'The starter only fills the bottom row — 4 Flax × 4 Power = 16 Power.',
+      'Plant with nested 4×4 loops, exactly like the harvest sweep. Flax need Soil; this plot is already tilled.',
+      'Flax take 5 seconds to bloom. Wait with `while !can_harvest() {}` and harvest all 16. Bonus: a field of 10+ bloomed Flax can trigger a ×5 Solar Bloom on maximum-petal blooms — any extra Power only helps.',
     ],
-    goals: ['Plant Sunflower on all 16 tiles', 'Harvest all 16 Sunflowers (at least 64 Power banked)'],
+    goals: ['Plant Flax on all 16 tiles', 'Harvest all 16 Flax (at least 64 Power banked)'],
     spec: { size: 4, ground: SOIL4, unlocks: { plant: 1, sunflowers: 1 } },
     evaluate: (e) => [statOf(e.state, 'plants_planted') >= 16, itemOf(e.state, 'power') >= 64 && statOf(e.state, 'total_harvests') >= 16],
     gold: 96,
@@ -795,9 +795,9 @@ fn main() {
     league: 2,
     title: 'Royal Petals',
     concept: 'measure + max petals',
-    summary: 'Harvest the biggest blooms while ten Sunflowers still stand.',
+    summary: 'Harvest the biggest blooms while ten Flax still stand.',
     objective:
-      'All 16 Sunflowers here are mature with 9, 11, 13 or 15 petals (read them with `measure()`). A Sunflower harvested while at least 10 Sunflowers still stand — and while it ties the field’s highest petal count — pays ×5 Power. Sunflower Lv 2 pays 6 base, so a ×5 harvest is 30. Harvest the 15s first, then the 13s, then the rest: bank at least 240 Power.',
+      'All 16 Flax here are mature with 9, 11, 13 or 15 petals (read them with `measure()`). A Flax harvested while at least 10 Flax still stand — and while it ties the field’s highest petal count — pays ×5 Power. Flax Lv 2 pays 6 base, so a ×5 harvest is 30. Harvest the 15s first, then the 13s, then the rest: bank at least 240 Power.',
     starter: `use farm::*;
 
 fn main() {
@@ -827,7 +827,7 @@ fn sweep(target: i64) {
 }
 
 fn main() {
-    sweep(15); // 4 royal blooms: ×5 each (field still has 13–16 mature Sunflowers)
+    sweep(15); // 4 royal blooms: ×5 each (field still has 13–16 mature Flax)
     sweep(13); // 3 of these are still harvested with 10+ standing: ×5 each
     sweep(-1); // clear whatever is left
     println!("power={}", num_items(Item::Power));
@@ -835,10 +835,10 @@ fn main() {
 `,
     hints: [
       'The starter is a blind harvest: only the 15s it happens to reach early get the ×5 bonus — about 144 Power.',
-      'Use `measure()`: Sunflowers report their petal count (9, 11, 13 or 15) without harvesting. The ×5 bonus needs two things at harvest time: 10+ mature Sunflowers still standing, and petals equal to the highest count still standing.',
+      'Use `measure()`: Flax report their petal count (9, 11, 13 or 15) without harvesting. The ×5 bonus needs two things at harvest time: 10+ mature Flax still standing, and petals equal to the highest count still standing.',
       'Harvest in passes. First visit every tile and harvest only where `measure() == 15` (4 harvests, all ×5). Then pass again for `measure() == 13` (3 of them are still at 10+ standing → ×5). Finally clear the rest. 7 × 30 + 9 × 6 = 264 Power.',
     ],
-    goals: ['Harvest all 16 Sunflowers', 'Bank at least 240 Power (trigger the ×5 Solar Bloom at least 6 times)', 'Read petals with `measure()`'],
+    goals: ['Harvest all 16 Flax', 'Bank at least 240 Power (trigger the ×5 Solar Bloom at least 6 times)', 'Read petals with `measure()`'],
     spec: {
       size: 4,
       ground: SOIL4,
@@ -857,13 +857,13 @@ fn main() {
     league: 2,
     title: 'Companion Order',
     concept: 'get_companion',
-    summary: 'Harvest Grass before its companion Carrot disappears.',
+    summary: 'Harvest Grass before its companion Beet disappears.',
     objective:
-      'Polyculture links Grass to a Carrot neighbour. Every Grass tile on this 4×4 checkerboard has its companion Carrot alive right now, worth +30% (2 → 3 Hay). If you harvest the Carrot first, the bonus is gone. Harvest all 8 Grass before the 8 Carrots: 24 Hay and 16 Carrot.',
+      'Polyculture links Grass to a Beet neighbour. Every Grass tile on this 4×4 checkerboard has its companion Beet alive right now, worth +30% (2 → 3 Hay). If you harvest the Beet first, the bonus is gone. Harvest all 8 Grass before the 8 Beets: 24 Hay and 16 Beet.',
     starter: `use farm::*;
 
 fn main() {
-    // One blind row-major sweep: half of the Grass loses its Carrot before it is cut.
+    // One blind row-major sweep: half of the Grass loses its Beet before it is cut.
     for _ in 0..4 {
         for _ in 0..4 {
             harvest();
@@ -871,43 +871,43 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Carrot));
+    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Beet));
 }
 `,
     solution: `use farm::*;
 
 fn main() {
-    // Pass 1: harvest every Grass tile while all of its Carrot companions still live.
+    // Pass 1: harvest every Grass tile while all of its Beet companions still live.
     for _ in 0..4 {
         for _ in 0..4 {
             if let Some((wanted, _, _)) = get_companion() {
-                if wanted == Entity::Carrot {
-                    harvest(); // this tile is Grass — cut it now, its Carrot stays alive
+                if wanted == Entity::Beet {
+                    harvest(); // this tile is Grass — cut it now, its Beet stays alive
                 }
             }
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
     }
-    // Pass 2: now harvest all the Carrots.
+    // Pass 2: now harvest all the Beets.
     for _ in 0..4 {
         for _ in 0..4 {
-            if get_entity_type() == Some(Entity::Carrot) {
+            if get_entity_type() == Some(Entity::Beet) {
                 harvest();
             }
             move_dir(Direction::East);
         }
         move_dir(Direction::North);
     }
-    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Carrot));
+    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Beet));
 }
 `,
     hints: [
-      'The starter cuts everything in one sweep — that banks 20 Hay instead of 24, because some Grass tiles are harvested after their Carrot is already gone.',
-      'Grass wants a Carrot companion, so do two sweeps. In the first sweep harvest only tiles that are **not** `Entity::Carrot` (call `get_companion()` to see the link).',
-      'With all Carrots alive, all 8 Grass tiles pay 2 + ceil(2 × 0.30) = 3 Hay → 24 Hay. The second sweep collects all 8 Carrots for 16 Carrot.',
+      'The starter cuts everything in one sweep — that banks 20 Hay instead of 24, because some Grass tiles are harvested after their Beet is already gone.',
+      'Grass wants a Beet companion, so do two sweeps. In the first sweep harvest only tiles that are **not** `Entity::Beet` (call `get_companion()` to see the link).',
+      'With all Beets alive, all 8 Grass tiles pay 2 + ceil(2 × 0.30) = 3 Hay → 24 Hay. The second sweep collects all 8 Beets for 16 Beet.',
     ],
-    goals: ['Bank 24 Hay (all 8 Grass harvested beside a living Carrot)', 'Harvest all 8 Carrots (16 Carrot banked)', 'Inspect companions with `get_companion()`'],
+    goals: ['Bank 24 Hay (all 8 Grass harvested beside a living Beet)', 'Harvest all 8 Beets (16 Beet banked)', 'Inspect companions with `get_companion()`'],
     spec: {
       size: 4,
       ground: SOIL4,

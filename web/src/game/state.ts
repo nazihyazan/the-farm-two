@@ -120,17 +120,37 @@ export function normalizeState(raw: GameState, initial: GameState): GameState {
         return { ...tile, plant, last_crop } as Tile;
       })
     : base.tiles;
-  const rawStats = rawRecord.stats && typeof rawRecord.stats === 'object' ? rawRecord.stats : {};
+  const rawStats: Record<string, unknown> = rawRecord.stats && typeof rawRecord.stats === 'object' ? rawRecord.stats : {};
   const mergedStats = { ...base.stats, ...rawStats } as Record<string, unknown>;
   // Drop retired stats (longest_tail, bones_earned) by copying only known keys.
   const stats = { ...base.stats } as unknown as Record<string, unknown>;
   for (const key of Object.keys(stats)) {
-    if (typeof mergedStats[key] === 'number') stats[key] = mergedStats[key];
+    const value = mergedStats[key];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) stats[key] = value;
+  }
+  const harvested: Partial<Record<ItemId, number>> = {};
+  const rawHarvested = rawStats.harvested;
+  if (rawHarvested && typeof rawHarvested === 'object') {
+    for (const id of ITEM_IDS) {
+      const count = (rawHarvested as Record<string, unknown>)[id];
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) harvested[id] = count;
+    }
+  }
+  stats.harvested = harvested;
+  // Legacy numeric RNG values were already rounded by the browser; future
+  // runs preserve the exact u64 decimal string.
+  let rng = base.rng;
+  try {
+    const seed = BigInt(raw.rng);
+    if (seed > BigInt(0) && seed <= BigInt("18446744073709551615")) rng = seed.toString();
+  } catch {
+    // Invalid older seed: keep the fresh default.
   }
   const state: GameState = {
     ...base,
     ...raw,
     resources,
+    rng,
     unlocks,
     tiles,
     stats: stats as unknown as GameState['stats'],
