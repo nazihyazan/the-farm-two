@@ -4112,7 +4112,7 @@ export interface MapView {
 
 export const DEFAULT_MAP_VIEW: MapView = { yaw: -0.17, tilt: 0.62, zoom: 1.02 };
 
-const MAP3D_WORLD = 640;
+const MAP3D_WORLD = 1024;
 const MAP3D_CAM_D = 3.05;
 const MAP3D_STRIP_H = 6;
 
@@ -4304,7 +4304,7 @@ function getWorld3DCanvas(state: GameState, season: Season): HTMLCanvasElement {
   g.fillRect(0, 0, W, W);
   const grassImg = fieldArt(season, 'grass');
   if (grassImg) {
-    const tilePx = clamp(geo.cell * 0.62, 54, 96);
+    const tilePx = clamp(geo.cell * 0.34, 30, 56);
     const scale = tilePx / (grassImg.naturalWidth * 0.5);
     g.save();
     const pat = g.createPattern(grassImg, 'repeat');
@@ -4320,7 +4320,7 @@ function getWorld3DCanvas(state: GameState, season: Season): HTMLCanvasElement {
     const wash = g.createRadialGradient(W * 0.5, W * 0.48, W * 0.1, W * 0.5, W * 0.5, W * 0.7);
     wash.addColorStop(0, 'rgba(255, 244, 200, 0.08)');
     wash.addColorStop(0.68, 'rgba(0, 0, 0, 0)');
-    wash.addColorStop(1, 'rgba(10, 20, 12, 0.28)');
+    wash.addColorStop(1, 'rgba(10, 20, 12, 0.15)');
     g.fillStyle = wash;
     g.fillRect(0, 0, W, W);
   } else {

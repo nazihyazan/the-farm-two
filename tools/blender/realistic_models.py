@@ -216,26 +216,55 @@ def build_carrot(mb, p, variant):
     soil = mb.mat('#54401f', 0.94)
     orange = [mb.mat(h, 0.48) for h in ('#b85c14', '#d97316', '#ef8c26')]
     g = 0.30 + 0.70 * (p ** 0.8)
-    # Soil mound with a carrot shoulder breaking the surface.
-    add_ellipsoid(mb, (0, 0, 0.008), (0.30, 0.25, 0.05), soil, segs=22, rings=10,
-                  noise=0.10, rng=random.Random(228 + variant))
+    # Deep soil cone the root grows out of (buried tip stays hidden).
+    add_lathe(mb, [(0.27, -0.19), (0.25, -0.06), (0.18, 0.02), (0.11, 0.055), (0.001, 0.07)],
+              soil, segs=28, center=(0, 0, 0), wobble=0.05, rng=random.Random(228 + variant))
+    # Long smooth root: thick at the crown (top), tapering to a fine point
+    # at the buried tip, faint growth rings.
     prof = []
-    steps = 12
+    steps = 16
     for i in range(steps + 1):
         t = i / steps
-        z = -0.02 + t * 0.34 * g
-        r = (0.19 * (1.0 - 0.45 * t) + 0.015) * (0.55 + 0.45 * g)
-        r *= 1.0 + 0.10 * math.sin(t * 26.0)  # growth rings
-        prof.append((r, z))
-    prof.append((0.001, 0.34 * g + 0.015))
-    add_lathe(mb, prof, orange[1], segs=36, center=(0, 0, 0))
-    # Feather spray: many thin arcing blades.
-    n = int(26 + 64 * p)
+        z = -0.14 * g + t * 0.48 * g
+        r = (0.19 * (t ** 1.6) + 0.004) * (0.55 + 0.45 * g)
+        r *= 1.0 + 0.05 * math.sin(t * 30.0)
+        prof.append((max(0.004, r), z))
+    prof.append((0.001, 0.35 * g + 0.015))
+    add_lathe(mb, prof, orange[1], segs=40, center=(0, 0, 0))
+    crown_z = 0.33 * g
+    # Feathery fronds: a central stem with paired fine leaflets, like the
+    # reference bunch. 14-22 fronds arcing out of the crown.
+    stem_mat = greens[1]
+    n_fronds = int(10 + 12 * p)
+    for _ in range(n_fronds):
+        a = rng.uniform(0, TAU)
+        reach = rng.uniform(0.22, 0.40) * g
+        hgt = rng.uniform(0.30, 0.52) * g
+        dx, dy = math.cos(a), math.sin(a)
+        stem_pts = [(dx * 0.02, dy * 0.02, crown_z),
+                    (dx * reach * 0.45, dy * reach * 0.45, crown_z + hgt * 0.62),
+                    (dx * reach, dy * reach, crown_z + hgt)]
+        lathe_path(mb, stem_pts, [0.011, 0.008, 0.004], stem_mat, segs=7)
+        # Leaflets along the stem, angled out and forward.
+        for k in range(6):
+            t = 0.18 + 0.13 * k
+            bx = dx * reach * t
+            by = dy * reach * t
+            bz = crown_z + hgt * (0.62 * (t / 0.45) if t < 0.45 else 0.62 + 0.38 * ((t - 0.45) / 0.55))
+            for sgn in (-1, 1):
+                yaw = a + sgn * rng.uniform(0.55, 0.95)
+                add_blade(mb, (bx, by, bz), rng.uniform(0.05, 0.10) * g,
+                          rng.uniform(0.07, 0.13) * g * (1.0 - 0.4 * t),
+                          rng.uniform(0.008, 0.016), yaw,
+                          rng.uniform(0.5, 0.9), rng.uniform(0.3, 0.7),
+                          greens[rng.randrange(len(greens))], segs=5, fold=0.3)
+    # Fine spray filling the crown.
+    n = int(20 + 44 * p)
     for _ in range(n):
         a = rng.uniform(0, TAU)
-        h = rng.uniform(0.16, 0.42) * g
-        add_blade(mb, (rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), 0.26 * g),
-                  h, rng.uniform(0.10, 0.26) * g, rng.uniform(0.012, 0.028),
+        h = rng.uniform(0.14, 0.34) * g
+        add_blade(mb, (rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), crown_z),
+                  h, rng.uniform(0.08, 0.20) * g, rng.uniform(0.010, 0.022),
                   a, rng.uniform(0.35, 0.95), rng.uniform(0.25, 0.8),
                   greens[rng.randrange(len(greens))], segs=7, fold=0.3,
                   side_curve=rng.uniform(-0.15, 0.15))
@@ -243,7 +272,7 @@ def build_carrot(mb, p, variant):
     for _ in range(int(2 + 4 * p)):
         a = rng.uniform(0, TAU)
         L = rng.uniform(0.24, 0.38) * g
-        add_leaf(mb, (0, 0, 0.25 * g), a, rng.uniform(0.5, 0.95), L, L * 0.5,
+        add_leaf(mb, (0, 0, crown_z), a, rng.uniform(0.5, 0.95), L, L * 0.5,
                  greens[rng.randrange(len(greens))], arch=0.22, droop=0.3)
 
 
@@ -252,7 +281,7 @@ def build_carrot(mb, p, variant):
 # ---------------------------------------------------------------------------
 
 def _gourd_mats(mb):
-    return [mb.mat(h, 0.42) for h in ('#8a3d08', '#c05f0c', '#e67f16', '#f7a83c', '#ffc46a')]
+    return [mb.mat(h, 0.34) for h in ('#8a3d08', '#c05f0c', '#e67f16', '#f7a83c', '#ffc46a')]
 
 
 def build_pumpkin(mb, p, variant):
@@ -263,10 +292,10 @@ def build_pumpkin(mb, p, variant):
     g = 0.24 + 0.76 * (p ** 0.82)
     ribs = 10 if variant == 0 else 12
     phase = 0.35 + variant * 0.4
-    rs, hs = 0.40 * g, 0.60 * g
+    rs, hs = 0.44 * g, 0.52 * g
 
     def radial(th, z, r):
-        return 1.0 + 0.09 * math.cos(ribs * th + phase) * (0.5 + 0.5 * math.sin(math.pi * min(1.0, z / max(hs, 1e-4) * 0.95 + 0.03)))
+        return 1.0 + 0.10 * math.cos(ribs * th + phase) * (0.5 + 0.5 * math.sin(math.pi * min(1.0, z / max(hs, 1e-4) * 0.95 + 0.03)))
 
     def face_mat(fx, fy, fz):
         ang = math.atan2(fy, fx)
@@ -279,28 +308,32 @@ def build_pumpkin(mb, p, variant):
             return mats[0] if light_side < 0.62 else mats[1]
         return mats[3] if light_side > 0.55 else mats[2]
 
-    prof_pts = [(0.02, 0.004), (0.34, 0.018), (0.66, 0.06), (0.88, 0.15), (0.995, 0.27),
-                (0.97, 0.38), (0.80, 0.46), (0.52, 0.505), (0.20, 0.53), (0.03, 0.535)]
+    prof_pts = [(0.02, 0.004), (0.34, 0.018), (0.68, 0.06), (0.90, 0.15), (1.0, 0.27),
+                (0.97, 0.39), (0.80, 0.47), (0.52, 0.515), (0.22, 0.515), (0.03, 0.495)]
     prof = [(r * rs, z * hs) for r, z in prof_pts]
     add_lathe(mb, prof, face_mat, segs=88, center=(0.0, 0.0, 0.02), radial=radial, cap=True,
               wobble=0.012, rng=rng)
-    # Ridged bent stem.
+    # Flared calyx star where the stem meets the fruit.
+    calyx_mat = mb.mat('#6d7a2c', 0.72)
+    add_lathe(mb, [(0.02, 0.0), (0.13 * g + 0.01, 0.012), (0.09 * g + 0.008, 0.035), (0.04 * g + 0.005, 0.05)],
+              calyx_mat, segs=36, center=(0.0, 0.0, 0.02 + hs * 0.475))
+    # Thick ridged bent stem leaning like the reference pumpkin's vine.
     stem_mat = mb.mat('#66591f', 0.78)
-    lathe_path(mb, [(0.0, 0.0, 0.02 + hs * 0.50), (0.015, 0.0, 0.02 + hs * 0.58),
-                    (0.05 * g, 0.01, 0.02 + hs * 0.68), (0.11 * g, 0.015, 0.02 + hs * 0.72)],
-               [0.052 * g + 0.008, 0.046 * g + 0.007, 0.034 * g + 0.005, 0.020 * g + 0.003],
-               stem_mat, segs=20, ribs=5, rib_amp=0.22)
+    lathe_path(mb, [(0.0, 0.0, 0.02 + hs * 0.50), (0.02 * g, 0.0, 0.02 + hs * 0.60),
+                    (0.07 * g, 0.012, 0.02 + hs * 0.71), (0.15 * g, 0.02, 0.02 + hs * 0.76)],
+               [0.068 * g + 0.010, 0.058 * g + 0.008, 0.042 * g + 0.006, 0.024 * g + 0.004],
+               stem_mat, segs=22, ribs=5, rib_amp=0.22)
     # Big lobed leaves on petioles.
     n_leaves = int(round(2 + 5 * p))
     for i in range(n_leaves):
         yaw = TAU * i / max(1, n_leaves) + variant * 0.7 + rng.uniform(-0.3, 0.3)
         base = (math.cos(yaw) * 0.06, math.sin(yaw) * 0.06, 0.05)
-        tip = (math.cos(yaw) * (0.30 * g), math.sin(yaw) * (0.30 * g), 0.16 * g + 0.05)
-        lathe_path(mb, [base, ((base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, 0.10 * g + 0.05), tip],
-                   [0.014, 0.011, 0.008], vine, segs=8)
-        L = rng.uniform(0.34, 0.50) * g
+        tip = (math.cos(yaw) * (0.34 * g), math.sin(yaw) * (0.34 * g), 0.20 * g + 0.05)
+        lathe_path(mb, [base, ((base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, 0.13 * g + 0.05), tip],
+                   [0.016, 0.012, 0.009], vine, segs=8)
+        L = rng.uniform(0.42, 0.58) * g
         add_leaf(mb, tip, yaw + math.pi / 2 + rng.uniform(-0.4, 0.4), rng.uniform(0.25, 0.6),
-                 L, L * 0.85, greens[rng.randrange(len(greens))], arch=0.22, fold=0.34, droop=0.35,
+                 L, L * 0.92, greens[rng.randrange(len(greens))], arch=0.22, fold=0.34, droop=0.35,
                  roll=rng.uniform(-0.4, 0.4))
     # Spiral tendril.
     if p > 0.35:
@@ -357,10 +390,10 @@ def build_sunflower(mb, p, variant):
     u = Vector((1.0, 0.0, 0.0))
     v = n.cross(u).normalized()
     u = v.cross(n).normalized()
-    R = 0.235 * g
+    R = 0.265 * g
     center = top + n * 0.05 * g
     # Seed disk: shallow dome of packed seeds in a phyllotaxis spiral.
-    n_seeds = int(30 + 90 * p)
+    n_seeds = int(40 + 110 * p)
     golden = 2.39996
     for k in range(n_seeds):
         rr = R * math.sqrt((k + 0.5) / n_seeds) * 0.92
@@ -370,7 +403,7 @@ def build_sunflower(mb, p, variant):
         add_ellipsoid(mb, tuple(pos), (sr, sr * 1.25, sr * 0.8), seed_mats[rng.randrange(len(seed_mats))],
                       segs=7, rings=5, rot_z=th)
     # Ray petals around the rim.
-    n_petals = int(16 + 12 * p)
+    n_petals = int(20 + 14 * p)
     for k in range(n_petals):
         th = TAU * k / n_petals + rng.uniform(-0.06, 0.06)
         radial_dir = u * math.cos(th) + v * math.sin(th)
@@ -378,7 +411,7 @@ def build_sunflower(mb, p, variant):
         d = (radial_dir - n * rng.uniform(0.18, 0.40)).normalized()
         rgt = radial_dir.cross(n).normalized()
         up = rgt.cross(d).normalized()
-        L = rng.uniform(0.20, 0.30) * g
+        L = rng.uniform(0.22, 0.33) * g
         add_leaf_axes(mb, tuple(base), tuple(d), tuple(rgt), tuple(up), L, L * 0.30,
                       petal_mats[rng.randrange(len(petal_mats))], arch=0.22, fold=0.1, droop=0.28)
     # Green bracts behind the disk.
@@ -410,7 +443,7 @@ def build_bush(mb, p, variant):
         lathe_path(mb, [(0, 0, 0.0), mid, tip], [0.030 * g + 0.006, 0.020 * g + 0.004, 0.009],
                    bark, segs=9, ribs=6, rib_amp=0.12)
     # Leaf-card canopy: shell-biased scatter in a dome.
-    n_leaves = int(120 + 330 * p)
+    n_leaves = int(200 + 480 * p)
     for _ in range(n_leaves):
         a = rng.uniform(0, TAU)
         shell = 0.45 + 0.55 * (rng.random() ** 0.7)
@@ -468,31 +501,41 @@ def build_tree(mb, p, variant):
         (0.0, 0.0, 1.14, 0.36, 0.32, 0.30), (-0.32, 0.02, 0.98, 0.30, 0.27, 0.26),
         (0.33, 0.0, 1.00, 0.31, 0.27, 0.25), (-0.14, -0.10, 1.30, 0.28, 0.25, 0.23),
         (0.17, 0.10, 1.31, 0.27, 0.25, 0.22), (0.02, -0.14, 0.92, 0.26, 0.22, 0.22),
+        (-0.24, -0.12, 0.84, 0.22, 0.20, 0.19), (0.26, -0.10, 0.86, 0.23, 0.20, 0.20),
     ]
     for (cx, cy, cz, rx, ry, rz) in lobes:
         ox, oz = cx * (0.72 + 0.28 * g), cz * g
         lathe_path(mb, [(bend, 0.01, 0.55 * g), (ox * 0.55, cy * 0.55, oz * 0.72), (ox, cy, oz - rz * 0.4)],
                    [0.045 * g + 0.006, 0.028 * g + 0.004, 0.014 * g + 0.002], barks[2], segs=10, ribs=6, rib_amp=0.10)
-    # Canopy: leaf cards packed on each lobe shell.
-    n_lobes = max(1, int(round(1 + 5 * (p ** 0.8))))
+    # Canopy: leaf cards packed on each lobe shell, denser and smaller
+    # than the first pass so no smooth lobe surface shows through.
+    n_lobes = max(1, int(round(1 + 7 * (p ** 0.8))))
     for li, (cx, cy, cz, rx, ry, rz) in enumerate(lobes):
         if li >= n_lobes and li != 0:
             continue
         cs = g if li < 4 else (0.5 + 0.5 * g)
         ox, oz = cx * (0.72 + 0.28 * g) + 0.03 * variant, cz * g
-        n = int(60 + 90 * p)
+        n = int(130 + 170 * p)
         for _ in range(n):
             # Random direction, biased to the outer shell and camera side.
             th = rng.uniform(0, TAU)
             ph = math.acos(rng.uniform(-1.0, 1.0))
-            shell = rng.uniform(0.55, 1.02)
+            shell = rng.uniform(0.62, 1.05)
             px = ox + math.sin(ph) * math.cos(th) * rx * cs * shell
             py = cy + math.sin(ph) * math.sin(th) * ry * cs * shell
             pz = oz + math.cos(ph) * rz * cs * shell
             mat_pool = greens
             if pz > oz + rz * cs * 0.3:
                 mat_pool = greens[3:]
-            scatter_leaf(mb, rng, (px, py, pz), mat_pool, 0.10, 0.18)
+            scatter_leaf(mb, rng, (px, py, pz), mat_pool, 0.09, 0.165)
+        # Hanging leaf clusters under the lobe rim.
+        for _ in range(int(14 * p) + 4):
+            th = rng.uniform(0, TAU)
+            px = ox + math.cos(th) * rx * cs * rng.uniform(0.55, 0.95)
+            py = cy + math.sin(th) * ry * cs * rng.uniform(0.55, 0.95)
+            pz = oz - rz * cs * rng.uniform(0.45, 0.85)
+            scatter_leaf(mb, rng, (px, py, pz), greens[1:], 0.09, 0.15,
+                         pitch_lo=-0.85, pitch_hi=-0.15)
     if p >= 0.78:
         fruits = [mb.mat(h, 0.30) for h in ('#c7841d', '#e7ad38', '#e2622b')]
         spots = [(-0.30, -0.20, 0.94), (0.23, -0.20, 1.04), (0.05, -0.24, 1.17),
@@ -581,7 +624,7 @@ def build_hedge(mb, p, variant):
     # biased to the camera-facing top/front so the visible faces cover.
     def _spow(v, e):
         return math.copysign(abs(v) ** e, v)
-    for _ in range(900):
+    for _ in range(1150):
         if rng.random() < 0.72:
             th = rng.uniform(math.pi * 0.82, math.pi * 2.18)
             ph = math.acos(rng.uniform(-0.25, 1.0))
