@@ -47,7 +47,9 @@ pub struct Replay {
     index: usize,
     trace: BTreeMap<u32, Track>,
     fallback: BTreeMap<u32,(u32,u32)>,
-    boundaries: Vec<f64>,
+    initial: GameState,
+    inspecting: bool,
+    boundaries: Vec<(f64,usize)>,
     end: f64,
     last: Instant,
 }
@@ -68,7 +70,7 @@ impl Replay {
             if s.kind=="leave" {tr.leave=Some(s.t1)}
             else {
                 tr.steps.push(i);
-                if s.line>0 {boundaries.push(s.t1);}
+                if s.line>0 {boundaries.push((s.t1,i));}
             }
         }
         for e in &output.events {
@@ -82,10 +84,10 @@ impl Replay {
             tr.steps.sort_by(|&a,&b|output.trace[a].t0.total_cmp(&output.trace[b].t0)
                 .then(output.trace[a].t1.total_cmp(&output.trace[b].t1)));
         }
-        boundaries.sort_by(f64::total_cmp);
-        boundaries.dedup_by(|a,b|(*a-*b).abs()<1e-7);
+        boundaries.sort_by(|a,b|a.0.total_cmp(&b.0).then(output.trace[a.1].drone.cmp(&output.trace[b.1].drone)));
+        boundaries.dedup_by(|a,b|(a.0-b.0).abs()<1e-7);
         let patch_time=vec![clock;state.tiles.len()];
-        let mut replay=Self {output,state,clock,paused:false,patch_time,effects:VecDeque::new(),
+        let mut replay=Self {output,initial:state.clone(),inspecting:false,state,clock,paused:false,patch_time,effects:VecDeque::new(),
             index:0,trace,fallback:BTreeMap::from([(0,(0,0))]),boundaries,end,last:Instant::now()};
         replay.apply_until();
         replay
@@ -105,17 +107,35 @@ impl Replay {
         self.apply_until();
         self.clock>=self.end && self.index>=self.output.events.len()
     }
-    pub fn toggle_pause(&mut self) {self.paused=!self.paused;self.last=Instant::now();}
+    pub fn toggle_pause(&mut self) {self.inspecting=false;self.paused=!self.paused;self.last=Instant::now();}
     /// Step to a real timed API boundary (including sensor calls), not merely
     /// to the next visible event. Free API calls do not produce trace entries.
     pub fn step(&mut self) {
-        self.paused=true;
+        self.paused=true;self.inspecting=true;
         self.last=Instant::now();
-        let idx=self.boundaries.partition_point(|t|*t<=self.clock+1e-7);
+        let idx=self.boundaries.partition_point(|t|t.0<=self.clock+1e-7);
         let event=self.output.events.get(self.index).map(|e|e.t);
-        self.clock=self.boundaries.get(idx).copied().or(event).unwrap_or(self.end)
+        self.clock=self.boundaries.get(idx).map(|t|t.0).or(event).unwrap_or(self.end)
             .max(self.clock).min(self.end);
         self.apply_until();
+    }
+    pub fn can_back(&self)->bool {self.elapsed()>1e-7}
+    /// Rebuild from the one initial state and immutable event log. No user
+    /// process is restarted, and replaying a harvest cannot award it twice.
+    pub fn back(&mut self) {
+        let before=self.boundaries.partition_point(|t|t.0<self.clock-1e-7);
+        self.clock=if before>0 {self.boundaries[before-1].0}else{self.output.meta.time_start};
+        self.paused=true;self.inspecting=true;self.last=Instant::now();
+        self.state.clone_from(&self.initial);
+        self.patch_time=vec![self.output.meta.time_start;self.state.tiles.len()];
+        self.index=0;self.effects.clear();self.fallback.clear();self.fallback.insert(0,(0,0));
+        self.apply_until();
+    }
+    pub fn inspected(&self)->Option<&TraceStep> {
+        if !self.inspecting{return None}
+        let i=self.boundaries.partition_point(|t|t.0<self.clock-1e-7);
+        let &(end,step)=self.boundaries.get(i)?;
+        ((end-self.clock).abs()<1e-7).then(||&self.output.trace[step])
     }
     fn apply_until(&mut self) {
         while let Some(e)=self.output.events.get(self.index) {
@@ -194,6 +214,7 @@ impl Replay {
     }
 
     pub fn active_line(&self)->Option<(u32,String)> {
+        if self.inspecting {return self.inspected().map(|s|(s.line,s.api.clone()))}
         let poses=self.poses();
         poses.iter().find(|p|p.id==0&&p.line>0)
             .or_else(||poses.iter().find(|p|p.line>0))
@@ -261,14 +282,19 @@ mod tests {
         farm::economy::reset_field(&mut state,2);
         let mut sensor=step(0,0);
         sensor.kind="sense".into();sensor.api="can_harvest".into();sensor.t1=0.25;
-        let mut movement=step(0,1);movement.t0=0.25;movement.t1=1.0;
+        let mut movement=step(0,1);movement.line=5;movement.t0=0.25;movement.t1=1.0;
         let mut final_state=state.clone();final_state.time=1.0;
         let output=RunOutput{state:final_state,events:vec![],trace:vec![sensor,movement],
             meta:farm::RunMeta{actions:1,api_calls:2,time_start:0.0,time_end:1.0,shift_seconds:60.0,budget_hit:false,unlock_count:0}};
         let mut r=Replay::new(output,state);
         r.step();assert_eq!(r.clock,0.25);assert!(r.paused);
+        assert_eq!(r.active_line(),Some((4,"can_harvest".into())));
         assert_eq!(r.poses()[0].x,0.0);
         r.step();assert_eq!(r.clock,1.0);assert_eq!(r.poses()[0].x,1.0);
+        assert_eq!(r.active_line(),Some((5,"move_dir".into())));
+        r.back();assert_eq!(r.clock,0.25);assert_eq!(r.poses()[0].x,0.);
+        r.back();assert_eq!(r.clock,0.);assert!(!r.can_back());assert_eq!(r.active_line(),None);
+        r.step();r.step();assert_eq!(r.poses()[0].x,1.);
     }
 
 }

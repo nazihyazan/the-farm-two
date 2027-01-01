@@ -2,6 +2,8 @@
 mod content;
 mod editor;
 mod field;
+mod scene;
+mod models;
 mod learning;
 mod replay;
 mod save;
@@ -62,7 +64,7 @@ impl Game {
         style.spacing.button_padding=Vec2::new(11.0,7.0);ctx.set_style(style);
         let mut camera=field::Camera::default();camera.reset();
         let smoke=std::env::var_os("FARM_UI_SCREENSHOT").map(|p|SmokeCapture{path:p.into(),start:Instant::now(),requested:false});
-        let mut game=Self {content,catalog,art:field::FieldArt::new(ctx),save,path,runner:LocalRunner::new(opts),
+        let mut game=Self {content,catalog,art:field::FieldArt::default(),save,path,runner:LocalRunner::new(opts),
             mode:Mode::Farm,drawer:None,selected:None,practice_code:String::new(),training_start:None,
             worker:None,replay:None,replay_exercise:None,speed:2.0,practice_result:None,checks:vec![],
             console:String::new(),status,dirty:false,last_edit:Instant::now(),protect_save,import_path:String::new(),
@@ -75,7 +77,9 @@ impl Game {
     fn prepare_smoke_fixture(&mut self) {
         self.protect_save=true;self.dirty=false;
         self.save=save::Save::fresh(self.content.starter.clone());
-        if std::env::var("FARM_UI_SCENE").ok().as_deref()==Some("lesson") {
+        let scene=std::env::var("FARM_UI_SCENE").unwrap_or_default();
+        if scene=="orbit" {self.camera.yaw=1.12;self.camera.elevation=34.;}
+        if scene=="lesson" {
             self.save.academy.insert("hello-farm".into());
             self.switch(Mode::Academy);
         } else {
@@ -98,6 +102,13 @@ impl Game {
         let Some(capture)=&mut self.smoke else{return};
         let screenshot=ctx.input(|i|i.events.iter().find_map(|e|if let egui::Event::Screenshot{image,..}=e{Some(image.clone())}else{None}));
         if let Some(image)=screenshot {
+            if !self.save.flat_view {
+                assert!(self.art.scene.error().is_none(),"3D render failed: {:?}",self.art.scene.error());
+                let greens=image.pixels.iter().enumerate().filter(|(i,p)|{
+                    i%image.size[0]<image.size[0]/2 && p.g()>88 && p.g() as i32>p.b() as i32+30
+                }).count();
+                assert!(greens>4000,"3D frame is missing terrain: {greens} green pixels");
+            }
             let mut rgb=Vec::with_capacity(image.pixels.len()*3);
             for color in &image.pixels {rgb.extend_from_slice(&[color.r(),color.g(),color.b()]);}
             if let Err(e)=image::save_buffer(&capture.path,&rgb,image.size[0] as u32,image.size[1] as u32,image::ColorType::Rgb8){
@@ -251,6 +262,9 @@ impl Game {
         if self.drawer.is_some() {return}
         let run=ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND,egui::Key::Enter)||i.consume_key(egui::Modifiers::NONE,egui::Key::F5));
         let step=ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::F6));
+        if ctx.input_mut(|i|i.consume_key(egui::Modifiers::NONE,egui::Key::F7)) {
+            if let Some(r)=&mut self.replay {if r.can_back(){r.back();}}
+        }
         if run {
             if let Some(r)=&mut self.replay {r.toggle_pause();}
             else{self.launch(ctx,false);}
@@ -370,6 +384,7 @@ impl Game {
         ui.horizontal_wrapped(|ui|{
             if ui.add_enabled(!busy,egui::Button::new(RichText::new("▶ Run").color(Color32::from_rgb(12,34,23)).strong()).fill(ACCENT)).on_hover_text("F5 or Ctrl/Command + Enter").clicked(){self.launch(ctx,false)}
             if let Some(r)=&mut self.replay {
+                if ui.add_enabled(r.can_back(),egui::Button::new("Back")).on_hover_text("F7: previous farm call").clicked(){r.back();}
                 if ui.button(if r.paused{"Resume"}else{"Pause"}).clicked(){r.toggle_pause();}
             }
             if ui.add_enabled(self.worker.is_none(),egui::Button::new("Step")).on_hover_text("F6: advance a timed Rust API call").clicked(){
@@ -383,14 +398,16 @@ impl Game {
         let active=self.replay.as_ref().and_then(Replay::active_line);
         if let Some(r)=&self.replay{
             ui.add(egui::ProgressBar::new(r.progress()).text(format!("{:.1}/{:.1}s",r.elapsed(),r.duration())));
-            if let Some((line,api))=&active{ui.label(RichText::new(format!("Line {line}  ·  {api}()")).color(ACCENT).monospace());}
-            else {ui.small(if r.paused{"Paused at API boundary"}else{"Replaying"});}
+            if let Some(s)=r.inspected(){
+                ui.label(RichText::new(format!("L{}  {}()  ·  #{}  ({}, {}) → ({}, {})",s.line,s.api,s.drone,s.from_x,s.from_y,s.to_x,s.to_y)).color(ACCENT).monospace());
+            }else if let Some((line,api))=&active{ui.label(RichText::new(format!("Line {line}  ·  {api}()")).color(ACCENT).monospace());}
+            else {ui.small(if r.paused && r.elapsed()<1e-7{"Start of run"}else if r.paused{"Paused"}else{"Replaying"});}
         }else if self.worker.is_some(){
             ui.horizontal(|ui|{ui.spinner();ui.small("Compiling and running…");});
         }else{ui.small(&self.status);}
         ui.separator();
         let line=active.map(|(line,_)|line).or(self.error_line);
-        let reserve=if self.output_open{170.0}else{33.0};
+        let reserve=if self.output_open{205.0}else{67.0};
         let height=(ui.available_height()-reserve).max(115.0);
         let source=if self.mode==Mode::Farm{&mut self.save.code}else{&mut self.practice_code};
         let before=(!busy).then(||source.clone());
@@ -432,9 +449,14 @@ impl Game {
             if ui.small_button("+").on_hover_text("Zoom in").clicked(){self.camera.zoom_by(1.2);}
             if ui.small_button("Fit").clicked(){self.camera.reset();}
             ui.checkbox(&mut self.camera.grid,"Grid");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                ui.small(RichText::new("Drag to pan · scroll to zoom").color(MUTED));
-            });
+            if !self.save.flat_view && self.art.scene.error().is_none(){
+                if ui.small_button("↶").on_hover_text("Rotate left").clicked(){self.camera.yaw-=std::f32::consts::FRAC_PI_4;}
+                if ui.small_button("↷").on_hover_text("Rotate right").clicked(){self.camera.yaw+=std::f32::consts::FRAC_PI_4;}
+                ui.small(RichText::new("Right-drag to orbit · scroll to zoom").color(MUTED));
+            } else {
+                ui.small("Drag to pan · scroll to zoom");
+                if let Some(err)=self.art.scene.error(){ui.colored_label(GOLD,"3D unavailable").on_hover_text(err);}
+            }
         });
         let poses=self.replay.as_ref().map(Replay::poses).unwrap_or_else(||vec![DronePose::idle(0,0.0,0.0)]);
         let animation=self.replay.as_ref().map(|r|r.clock-r.output.meta.time_start).unwrap_or(0.0);
@@ -444,7 +466,7 @@ impl Game {
         let frame=field::Frame{state,drones:&poses,patch_time:self.replay.as_ref().map(|r|r.patch_time.as_slice()),
             effects:self.replay.as_ref().map(|r|&r.effects),season:self.save.season,
             clock:self.replay.as_ref().map(|r|r.clock).unwrap_or(state.time),animation_time:animation,replaying:self.replay.is_some()};
-        self.art.draw(ui,frame,&mut self.camera);
+        self.art.draw(ui,frame,&mut self.camera,self.save.flat_view);
     }
     fn show_drawer(&mut self,ctx:&egui::Context) {
         let Some(drawer)=self.drawer else{return};
@@ -565,6 +587,12 @@ impl Game {
         });
         if old!=self.save.season{self.mark_dirty()}
         ui.checkbox(&mut self.camera.grid,"Tile grid");
+        if ui.checkbox(&mut self.save.flat_view,"Use the classic 2.5D field").changed(){
+            self.camera.reset();self.mark_dirty();
+        }
+        if !self.save.flat_view{
+            ui.add(egui::Slider::new(&mut self.camera.elevation,25.0..=85.0).text("Camera elevation"));
+        }
         ui.separator();ui.label(RichText::new("Save file").strong());ui.small(self.path.display().to_string());
         ui.add(egui::TextEdit::singleline(&mut self.import_path).hint_text("/path/to/save.json"));
         if ui.add_enabled(!self.busy(),egui::Button::new("Import JSON save")).clicked(){
@@ -612,11 +640,12 @@ impl eframe::App for Game {
         self.show_drawer(ctx);
         self.capture_smoke(ctx);
     }
-    fn on_exit(&mut self,_gl:Option<&eframe::glow::Context>){
+    fn on_exit(&mut self,gl:Option<&eframe::glow::Context>){
+        if let Some(gl)=gl{self.art.scene.destroy(gl);}
         if self.replay.is_some(){self.finish()}self.persist();
     }
 }
 fn main()->eframe::Result<()> {
-    let options=eframe::NativeOptions{viewport:egui::ViewportBuilder::default().with_inner_size([1440.0,850.0]).with_min_inner_size([960.0,600.0]),..Default::default()};
+    let options=eframe::NativeOptions{depth_buffer:24,viewport:egui::ViewportBuilder::default().with_inner_size([1440.0,850.0]).with_min_inner_size([960.0,600.0]),..Default::default()};
     eframe::run_native("The Farmer Was Rewritten — Native Rust",options,Box::new(|cc|Ok(Box::new(Game::new(&cc.egui_ctx)))))
 }
