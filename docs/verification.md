@@ -27,3 +27,16 @@ soil scene). The updated camera rotated 90 degrees and reset correctly. At
 390×844 the page stayed within 390px, with the editor below the field. Dismissing
 the hint panel remained effective after reloading. The screenshot above now shows
 this revised design. Rust gameplay/economy behavior was not changed by this pass.
+
+## Unobstructed map and color correction
+
+Removed the tile hover card and its refresh timer; pointer movement and scrolling
+no longer place a black information box over the field. The lightweight tile
+outline and camera controls remain. Browser click/scroll verification found zero
+`.tile-tooltip` elements and no console errors. A fresh production build passed.
+
+Dashboard surfaces, compact controls, snippet selector, idle status and speed
+wrapper now share slate colors, with sage reserved for active actions. Text
+`#eef2f4` has contrast ratios of 7.72:1 on regular controls, 5.31:1 on the Run
+surface and 11.82:1 on panels. The updated screenshot preserves the current
+player camera and Spring season. Existing bundle-size warning remains.

@@ -1,21 +1,31 @@
-/* Compact utilitarian farm overlay: blue-grey ground, charcoal windows, flat olive controls. */
+/* Role-based palette: neutral tools, one sage action accent, natural field. */
+:root {
+  --farm-scene: #91a3aa;
+  --farm-surface: #263137;
+  --farm-raised: #34434b;
+  --farm-control: #3c4e56;
+  --farm-border: #647982;
+  --farm-accent: #496b52;
+  --farm-accent-border: #88a48c;
+}
+/* Compact utilitarian farm overlay: blue-grey ground, charcoal windows, neutral controls with sage actions. */
 html body .app-shell {
-  background: #7b9099 !important; color: #eef2f4 !important;
+  background: var(--farm-scene) !important; color: #eef2f4 !important;
   font: 13px system-ui, Arial, sans-serif !important;
 }
 html body .app-shell .studio-panel {
   width: 430px !important; height: min(64dvh,580px) !important;
   max-width: 100% !important; min-width: 0 !important;
-  background: #23282c !important; border: 1px solid #8a9ba6 !important;
+  background: var(--farm-surface) !important; border: 1px solid var(--farm-border) !important;
   border-radius: 0 !important; color: #e6ebee !important; font-size: 14px !important;
 }
 html body .app-shell .studio-head {
-  background: #303a40 !important; border-bottom: 1px solid #8a9ba6 !important;
+  background: var(--farm-raised) !important; border-bottom: 1px solid var(--farm-border) !important;
   color: #eef2f4 !important; font-size: 13px !important; font-weight: 700 !important;
   padding: 4px 8px !important; border-radius: 0 !important;
 }
 html body .app-shell .studio-panel .cm-editor, html body .app-shell .studio-panel .cm-scroller {
-  background: #23282c !important; color: #dfe6ea !important; font-size: 14px !important;
+  background: var(--farm-surface) !important; color: #dfe6ea !important; font-size: 14px !important;
 }
 html body .app-shell .studio-panel .cm-content {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
@@ -27,7 +37,7 @@ html body .app-shell .studio-panel .cm-gutters {
   color: #9db0bd !important; font-size: 14px !important;
 }
 html body .app-shell .resource-bar {
-  background: #2e3940 !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-raised) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #eef2f4 !important; font-size: 13px !important; padding: 6px 8px !important;
 }
 html body .app-shell .resource-chip {
@@ -39,36 +49,36 @@ html body .app-shell .res-value {
   color: #ffffff !important; font-size: 13px !important; font-weight: 700 !important;
 }
 html body .app-shell .top-actions button {
-  background: #5c6530 !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-control) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #ffffff !important; font-size: 13px !important; padding: 7px 10px !important; cursor: pointer !important;
 }
 html body .app-shell .studio-head button {
-  background: #46512a !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-control) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #ffffff !important; font-size: 13px !important; padding: 4px 6px !important; cursor: pointer !important;
 }
 html body .app-shell .run-btn {
-  background: #6d7a2e !important; border: 1px solid #a3ad7d !important; border-radius: 0 !important;
+  background: var(--farm-accent) !important; border: 1px solid var(--farm-accent-border) !important; border-radius: 0 !important;
   color: #ffffff !important; font-size: 13px !important; font-weight: 700 !important;
   padding: 7px 12px !important; cursor: pointer !important;
 }
 html body .app-shell .sidebar-panel, html body .app-shell .guide-window {
-  background: #252d32 !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-surface) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #e6ebee !important; font-size: 13px !important; padding: 10px !important;
 }
 html body .app-shell .sidebar-tabs {
-  background: #1f262b !important; border-bottom: 1px solid #8a9ba6 !important;
+  background: var(--farm-surface) !important; border-bottom: 1px solid var(--farm-border) !important;
   color: #eef2f4 !important; font-size: 13px !important; padding: 7px 9px !important;
 }
 html body .app-shell .guide-head {
-  background: #303a40 !important; border-bottom: 1px solid #8a9ba6 !important;
+  background: var(--farm-raised) !important; border-bottom: 1px solid var(--farm-border) !important;
   color: #eef2f4 !important; font-size: 13px !important; font-weight: 700 !important; padding: 8px 10px !important;
 }
 html body .app-shell .farm-head {
-  background: #2e3940 !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-raised) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #eef2f4 !important; font-size: 13px !important; padding: 7px 9px !important;
 }
 html body .app-shell .farm-head button {
-  background: #5c6530 !important; border: 1px solid #8a9ba6 !important; border-radius: 0 !important;
+  background: var(--farm-control) !important; border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
   color: #ffffff !important; font-size: 13px !important; padding: 4px 6px !important; cursor: pointer !important;
 }
 @media (max-width: 480px) {
@@ -79,7 +89,7 @@ html body .app-shell .farm-head button {
 }
 
 /* Integration with the existing movable-window and canvas layout. */
-html, body { background: #7b9099 !important; }
+html, body { background: var(--farm-scene) !important; }
 html body .app-shell .studio-panel,
 html body .app-shell .sidebar-panel,
 html body .app-shell .guide-window { box-shadow: 0 4px 16px #1c2b3330 !important; }
@@ -95,10 +105,35 @@ html body .app-shell .canvas-shell canvas { filter: none !important; }
 html body .app-shell .cm-activeLine { background: #ffffff07 !important; }
 html body .app-shell .cm-activeLineGutter { background: #343e43 !important; }
 html body .app-shell .farm-head { gap: 8px !important; }
-html body .app-shell .studio-head .run-btn { background: #6d7a2e !important; }
+html body .app-shell .studio-head .run-btn { background: var(--farm-accent) !important; }
 @media (min-width: 1000px) {
   .workspace.has-editor .farm-stage .canvas-shell { transform: translateX(min(10vw, 150px)); }
 }
 html body .app-shell .resource-list { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 html body .app-shell .resource-bar { padding: 4px 6px !important; }
 html body .app-shell .studio-head button:disabled { cursor: default !important; opacity: .55; }
+
+html body .app-shell .top-actions button:hover,
+html body .app-shell .studio-head button:hover,
+html body .app-shell .farm-head button:hover { background: #4b626b !important; }
+html body .app-shell .top-actions button[aria-pressed="true"],
+html body .app-shell .farm-head button.is-active,
+html body .app-shell .studio-head .run-btn:hover { background: var(--farm-accent) !important; border-color: var(--farm-accent-border) !important; }
+html body .app-shell button:focus-visible { outline: 2px solid #bddacb !important; outline-offset: 2px; }
+
+/* Keep compact controls on the same quiet surface palette. */
+html body .app-shell .studio-head summary.tool-btn {
+  background: var(--farm-control) !important; color: #eef2f4 !important;
+  border: 1px solid var(--farm-border) !important; border-radius: 0 !important;
+  box-shadow: none !important; text-shadow: none !important;
+}
+html body .app-shell .studio-head summary.tool-btn:hover { background: #4b626b !important; }
+html body .app-shell .studio-head summary.tool-btn:focus-visible {
+  outline: 2px solid #bddacb !important; outline-offset: 2px;
+}
+html body .app-shell .speed-pills,
+html body .app-shell .farm-clock,
+html body .app-shell .status-idle {
+  background: var(--farm-surface) !important; color: #eef2f4 !important;
+  border-color: var(--farm-border) !important; box-shadow: none !important; text-shadow: none !important;
+}
