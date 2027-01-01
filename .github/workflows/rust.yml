@@ -13,9 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Native GUI and sandbox dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev bubblewrap util-linux xvfb xauth libgl1-mesa-dri
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxkbcommon-x11-dev bubblewrap util-linux xvfb xauth libgl1-mesa-dri
       - run: cargo build -p farm -p farm_native
       - run: cargo test -p farm -p farm_server -p farm_native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-lockfile
+          path: Cargo.lock
       - name: Native UI smoke test and screenshots
         run: |
           mkdir -p screenshots
@@ -29,6 +33,7 @@ jobs:
         with:
           name: native-ui-preview
           path: screenshots/
+          retention-days: 14
           if-no-files-found: warn
       - name: Isolated execution regression (ephemeral CI runner only)
         run: |
@@ -36,6 +41,7 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           cargo test -p farm_server --test sandbox -- --ignored --nocapture
+          cargo test -p farm_native first_move_compiles_and_grades -- --ignored --nocapture
       - name: Release build
         run: cargo build --release -p farm -p farm_native
   legacy:

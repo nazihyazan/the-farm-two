@@ -149,3 +149,31 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod integration {
+    use super::*;
+    use farm_server::{LocalRunner, ServerOptions};
+
+    #[test]
+    #[ignore = "requires a built libfarm.rlib and Linux sandbox"]
+    fn first_move_compiles_and_grades() {
+        let data = Content::load();
+        let lesson = data.exercises.iter().find(|e| e.id == "first-move").unwrap();
+        let runner = LocalRunner::new(ServerOptions::from_env(None));
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        for (source, correct, position) in [
+            (&lesson.starter, false, (0, 1)),
+            (&lesson.solution, true, (1, 0)),
+        ] {
+            let mut value = rt.block_on(runner.run(source.to_owned(), lesson.state()));
+            assert_eq!(value["ok"], true, "{value}");
+            let result: RunOutput = serde_json::from_value(value["result"].take()).unwrap();
+            let checks = check(&lesson.id, source, value["stdout"].as_str().unwrap(), &result);
+            assert_eq!(checks.iter().all(|ok| *ok), correct);
+            let step = result.trace.iter().find(|s| s.api == "move_dir").unwrap();
+            assert_eq!((step.to_x, step.to_y), position);
+            assert_eq!(step.line, 4);
+        }
+    }
+}
