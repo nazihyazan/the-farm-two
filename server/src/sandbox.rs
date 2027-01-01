@@ -55,12 +55,35 @@ pub fn compile(rlib: &Path, work: &Path) -> Result<Command, String> {
         }
     }.canonicalize().map_err(|e| format!("Invalid Rust sysroot: {e}"))?;
     let rlib = rlib.canonicalize().map_err(|e| format!("Invalid farm runtime library: {e}"))?;
-    let deps = rlib.parent().ok_or("Missing runtime library parent")?.join("deps");
+    let profile = rlib.parent().ok_or("Missing runtime library parent")?;
     let mut cmd = base()?;
     cmd.arg("--ro-bind").arg(sysroot).arg("/toolchain")
-        .arg("--ro-bind").arg(rlib).arg("/libfarm.rlib")
-        .arg("--ro-bind").arg(deps).arg("/farm-deps")
-        .arg("--ro-bind").arg(work.join("main.rs")).arg("/main.rs")
+        .arg("--ro-bind").arg(&rlib).arg("/libfarm.rlib");
+    let deps = profile.join("deps");
+    if deps.is_dir() {
+        cmd.arg("--ro-bind").arg(deps).arg("/farm-deps");
+    } else {
+        // Per-package Cargo layouts keep artifacts in build/<crate>/<hash>/out.
+        // Expose just the runtime's dependency libraries, never the build tree.
+        cmd.args(["--dir", "/farm-deps"]);
+        let mut count = 0;
+        for name in ["serde", "serde_core", "serde_json", "serde_derive", "itoa", "memchr", "ryu", "zmij"] {
+            let Ok(versions) = std::fs::read_dir(profile.join("build").join(name)) else {continue};
+            for version in versions.flatten() {
+                let Ok(outputs) = std::fs::read_dir(version.path().join("out")) else {continue};
+                for file in outputs.flatten() {
+                    let file_name = file.file_name();
+                    let Some(filename) = file_name.to_str() else {continue};
+                    if !filename.starts_with("lib") || !(filename.ends_with(".rlib") || filename.ends_with(".so")) {continue}
+                    if !file.file_type().is_ok_and(|t|t.is_file()){continue}
+                    cmd.arg("--ro-bind").arg(file.path()).arg(Path::new("/farm-deps").join(filename));
+                    count += 1;
+                }
+            }
+        }
+        if count == 0 {return Err("Missing farm dependency libraries. Build farm and farm_native together.".into());}
+    }
+    cmd.arg("--ro-bind").arg(work.join("main.rs")).arg("/main.rs")
         .arg("--bind").arg(work.join("farm_program")).arg("/farm_program")
         .args(["--setenv", "LD_LIBRARY_PATH", "/toolchain/lib"]);
     cmd.args(["--remount-ro", "/"]);

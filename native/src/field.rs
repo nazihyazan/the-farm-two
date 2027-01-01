@@ -12,9 +12,9 @@ const AY:Vec2=Vec2::new(0.55,-0.63);
 const SEASONS:[&str;4]=["spring","summer","autumn","winter"];
 
 #[derive(Default)]
-pub struct Camera { zoom:f32, pan:Vec2, pub grid:bool }
+pub struct Camera { pub zoom:f32, pub pan:Vec2, pub grid:bool, pub yaw:f32, pub elevation:f32 }
 impl Camera {
-    pub fn reset(&mut self){self.zoom=1.0;self.pan=Vec2::ZERO;}
+    pub fn reset(&mut self){self.zoom=1.0;self.pan=Vec2::ZERO;self.yaw=0.26;self.elevation=54.;}
     pub fn zoom_by(&mut self,delta:f32){self.zoom=(self.zoom.max(0.65)*delta).clamp(0.65,3.5);}
     pub fn zoom_percent(&self)->u32 {(self.zoom.max(0.65)*100.0).round() as u32}
 }
@@ -34,7 +34,17 @@ impl Projection {
         ((v.x*AY.y-v.y*AY.x)/det,(AX.x*v.y-AX.y*v.x)/det)
     }
 }
-pub struct FieldArt {textures:BTreeMap<&'static str,TextureHandle>}
+#[derive(Default)]
+pub struct FieldArt {
+    textures:BTreeMap<&'static str,TextureHandle>,
+    pub scene:crate::scene::Scene,
+}
+pub fn growth_at(frame:&Frame<'_>,i:usize,plant:&farm::PlantState)->f32 {
+    let elapsed=frame.patch_time.and_then(|ts|ts.get(i)).map(|t|(frame.clock-*t).max(0.0)).unwrap_or(0.0);
+    if plant.kind.is_special(){1.0}else if plant.needed>0.0 {
+        ((plant.growth+plant.rate*elapsed)/plant.needed).clamp(0.0,1.0) as f32
+    }else{0.0}
+}
 pub struct Frame<'a> {
     pub state:&'a GameState,
     pub drones:&'a [DronePose],
@@ -47,7 +57,7 @@ pub struct Frame<'a> {
 }
 
 impl FieldArt {
-    pub fn new(ctx:&egui::Context)->Self {
+    fn load_flat(&mut self,ctx:&egui::Context) {
         let assets: &[(&str,&[u8])]=&[
             ("grass_spring",asset!("grass_spring.jpg")),("soil_spring",asset!("soil_spring.jpg")),
             ("grass_summer",asset!("grass_summer.jpg")),("soil_summer",asset!("soil_summer.jpg")),
@@ -74,14 +84,14 @@ impl FieldArt {
                 textures.insert(name,ctx.load_texture(name,pixels,TextureOptions::LINEAR));
             }
         }
-        Self {textures}
+        self.textures=textures;
     }
 
-    pub fn draw(&self,ui:&mut egui::Ui,frame:Frame<'_>,camera:&mut Camera) {
+    pub fn draw(&mut self,ui:&mut egui::Ui,frame:Frame<'_>,camera:&mut Camera,flat:bool) {
         let extent=ui.available_size().max(Vec2::new(40.0,40.0));
         let (rect,response)=ui.allocate_exact_size(extent,egui::Sense::click_and_drag());
         let painter=ui.painter_at(rect);
-        if response.dragged(){camera.pan+=ui.input(|i|i.pointer.delta());}
+        if response.dragged_by(egui::PointerButton::Primary){camera.pan+=ui.input(|i|i.pointer.delta());}
         if response.hovered(){
             let scroll=ui.input(|i|i.smooth_scroll_delta.y);
             if scroll.abs()>0.1 {camera.zoom_by((scroll*0.0025).exp());}
@@ -90,6 +100,11 @@ impl FieldArt {
         let pan_limit=rect.size()*camera.zoom.max(1.0);
         camera.pan.x=camera.pan.x.clamp(-pan_limit.x,pan_limit.x);
         camera.pan.y=camera.pan.y.clamp(-pan_limit.y,pan_limit.y);
+        if !flat && self.scene.error().is_none() {
+            self.scene.draw(ui,&frame,camera,rect,response);
+            return
+        }
+        if self.textures.is_empty(){self.load_flat(ui.ctx());}
         let n=frame.state.size.max(1);
         let p=Projection::new(rect,n as f32,camera);
         let s=p.scale;
@@ -158,7 +173,7 @@ impl FieldArt {
             if let Some(m)=mesh {painter.add(egui::Shape::mesh(m));}
         }
         if camera.grid && s>10.0 {
-            let stroke=Stroke::new(0.65,Color32::from_black_alpha(64));
+            let stroke=Stroke::new(0.65_f32,Color32::from_black_alpha(64));
             for i in 0..=n {let j=i as f32;painter.line_segment([p.point(j,0.0),p.point(j,n as f32)],stroke);painter.line_segment([p.point(0.0,j),p.point(n as f32,j)],stroke);}
         }
         // Interaction stays on the map (no extra permanent panel).
@@ -167,13 +182,13 @@ impl FieldArt {
             if x>=0.0&&y>=0.0&&x<n as f32&&y<n as f32 {Some((x.floor() as u32,y.floor() as u32))}else{None}
         });
         if let Some((x,y))=hovered {
-            painter.add(egui::Shape::closed_line(p.cell(x as f32,y as f32).to_vec(),Stroke::new(1.7,Color32::from_rgb(240,224,158))));
+            painter.add(egui::Shape::closed_line(p.cell(x as f32,y as f32).to_vec(),Stroke::new(1.7_f32,Color32::from_rgb(240,224,158))));
         }
         for d in frame.drones {
             if d.line>0 && d.opacity>0.1 && d.x>=0.0&&d.y>=0.0&&d.x<n as f32&&d.y<n as f32 && d.action!="move_dir" {
                 let c=p.cell(d.x.floor(),d.y.floor());
                 let alpha=(60.0+60.0*(PI*d.progress).sin()) as u8;
-                painter.add(egui::Shape::convex_polygon(c.to_vec(),Color32::from_rgba_unmultiplied(241,209,112,alpha),Stroke::new(1.0,Color32::from_rgb(230,209,138))));
+                painter.add(egui::Shape::convex_polygon(c.to_vec(),Color32::from_rgba_unmultiplied(241,209,112,alpha),Stroke::new(1.0_f32,Color32::from_rgb(230,209,138))));
             }
         }
         // Visual crop growth is sampled from the latest authoritative patch,
@@ -183,8 +198,7 @@ impl FieldArt {
         let mut shadow_mesh=shadow_tex.map(|t|Mesh::with_texture(t.id()));
         for (i,tile) in frame.state.tiles.iter().enumerate() {
             let Some(plant)=&tile.plant else{continue};
-            let elapsed=frame.patch_time.and_then(|ts|ts.get(i)).map(|t|(frame.clock-*t).max(0.0)).unwrap_or(0.0);
-            let growth=if plant.kind.is_special(){1.0}else if plant.needed>0.0 {((plant.growth+plant.rate*elapsed)/plant.needed).clamp(0.0,1.0) as f32}else{0.0};
+            let growth=growth_at(&frame,i,plant);
             let x=(i as u32%n) as f32+0.5;let y=(i as u32/n) as f32+0.5;
             let center=p.point(x,y);
             plants.push((center.y,i,growth,center));
@@ -257,7 +271,7 @@ impl FieldArt {
                 let fade=(1.0-age/2.5).clamp(0.0,1.0);
                 let rgb=if e.kind=="harvest"{(247,214,125)}else{(170,232,183)};
                 if age<0.7&&s>10.0 {
-                    painter.circle_stroke(base,s*(0.12+age*0.55),Stroke::new(1.5,Color32::from_rgba_unmultiplied(rgb.0,rgb.1,rgb.2,(fade*160.0) as u8)));
+                    painter.circle_stroke(base,s*(0.12+age*0.55),Stroke::new(1.5_f32,Color32::from_rgba_unmultiplied(rgb.0,rgb.1,rgb.2,(fade*160.0) as u8)));
                 }
                 if !e.text.is_empty()&&age<2.3 {
                     let pos=base-Vec2::new(0.0,s*0.58+age*18.0);
@@ -298,7 +312,7 @@ fn stage_column(growth:f32)->usize {
     }
     best
 }
-fn shadow_row(k:PlantKind)->usize {
+pub fn shadow_row(k:PlantKind)->usize {
     match k {PlantKind::Grass=>0,PlantKind::Carrot=>1,PlantKind::Pumpkin=>2,
         PlantKind::Sunflower=>3,PlantKind::Bush=>4,PlantKind::Tree=>5,PlantKind::Cactus=>6,
         PlantKind::Hedge=>7,PlantKind::Treasure=>8,PlantKind::DeadPumpkin=>9}

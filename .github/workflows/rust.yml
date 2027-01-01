@@ -13,8 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Native GUI and sandbox dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev bubblewrap util-linux xvfb xauth libgl1-mesa-dri
-      - run: cargo build -p farm -p farm_native
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxkbcommon-x11-dev bubblewrap util-linux xvfb xauth libgl1-mesa-dri
+      - run: cargo build --locked -p farm -p farm_native
       - run: cargo test -p farm -p farm_server -p farm_native
       - name: Native UI smoke test and screenshots
         run: |
@@ -22,13 +22,15 @@ jobs:
           export FARM_SAVE_DIR="$(mktemp -d)"
           export LIBGL_ALWAYS_SOFTWARE=1
           FARM_UI_SCENE=farm FARM_UI_SCREENSHOT="$PWD/screenshots/farm.jpg" timeout 45s xvfb-run -a -s "-screen 0 1600x1000x24" ./target/debug/farm_native
+          FARM_UI_SCENE=orbit FARM_UI_SCREENSHOT="$PWD/screenshots/orbit.jpg" timeout 45s xvfb-run -a -s "-screen 0 1600x1000x24" ./target/debug/farm_native
           FARM_UI_SCENE=lesson FARM_UI_SCREENSHOT="$PWD/screenshots/lesson.jpg" timeout 45s xvfb-run -a -s "-screen 0 1600x1000x24" ./target/debug/farm_native
-          test -s screenshots/farm.jpg && test -s screenshots/lesson.jpg
+          test -s screenshots/farm.jpg && test -s screenshots/orbit.jpg && test -s screenshots/lesson.jpg
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: native-ui-preview
           path: screenshots/
+          retention-days: 14
           if-no-files-found: warn
       - name: Isolated execution regression (ephemeral CI runner only)
         run: |
@@ -36,8 +38,9 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           cargo test -p farm_server --test sandbox -- --ignored --nocapture
+          cargo test -p farm_native first_move_compiles_and_grades -- --ignored --nocapture
       - name: Release build
-        run: cargo build --release -p farm -p farm_native
+        run: cargo build --locked --release -p farm -p farm_native
   legacy:
     runs-on: ubuntu-24.04
     steps:

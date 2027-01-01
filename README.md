@@ -6,6 +6,13 @@
 > See [restoration notes](docs/restoration.md).
 
 
+The native window combines a rotatable 3D farm and a Rust editor. Start it on Linux with
+`./desktop.sh`. Right-drag the map to orbit, scroll to zoom, and double-click to reset the view.
+Press F6 to step through timed calls and F7 to revisit the previous one. See the
+[native guide](native/README.md) for system requirements and a first movement exercise.
+
+## Legacy browser and WebView features
+
 A complete desktop farm-automation game inspired by *The Farmer Was Replaced*, rebuilt around **real Rust compilation**. You write a Rust program in the in-game editor, the embedded local Axum server compiles it with `rustc` and links it against the `farm` runtime, and your program runs for one 60-second simulated shift. It runs as a native desktop window (GTK/WebKit shell) and is also served in any browser.
 
 The farm uses the original floating-window interface: draggable code and research windows above a blue-grey scene. The new Blender collection includes clover, Ruby Beet, Moon Squash and Blue Flax, with five growth stages and two variants. Four seasons recolor the ground. The existing drone, research economy, lessons and save format remain in place.
@@ -14,7 +21,7 @@ Learning is graded from easy to hard: a guided **7-step academy** teaches you to
 
 ## Quick start
 
-Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plus the usual GTK3/WebKitGTK development libraries for the desktop window.
+The native Linux desktop needs a Rust toolchain, a C linker, OpenGL 3.3, X11 keyboard support, bubblewrap and util-linux. The legacy frontend uses Node.js 22+ and npm, with GTK3/WebKitGTK for its WebView shell.
 
 ### Desktop game (recommended)
 

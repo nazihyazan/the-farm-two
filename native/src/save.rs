@@ -10,11 +10,12 @@ pub struct Save {
     #[serde(default)] pub academy: BTreeSet<String>,
     #[serde(default)] pub trials: BTreeMap<String,u8>,
     #[serde(default)] pub season: usize,
+    #[serde(default)] pub flat_view: bool,
     #[serde(default)] pub exercise_drafts: BTreeMap<String,String>,
 }
 impl Save {
     pub fn fresh(code: String) -> Self {
-        Self { state:farm::economy::new_game(0),code,academy:BTreeSet::new(),trials:BTreeMap::new(),season:0,exercise_drafts:BTreeMap::new() }
+        Self { state:farm::economy::new_game(0),code,academy:BTreeSet::new(),trials:BTreeMap::new(),season:0,flat_view:false,exercise_drafts:BTreeMap::new() }
     }
 }
 pub fn directory() -> PathBuf {
@@ -63,8 +64,10 @@ mod tests {
         let fresh=Save::fresh("fn main() {}".into());
         let mut old=serde_json::to_value(&fresh).unwrap();
         old.as_object_mut().unwrap().remove("exercise_drafts");
+        old.as_object_mut().unwrap().remove("flat_view");
         let mut restored:Save=serde_json::from_value(old).unwrap();
         assert!(restored.exercise_drafts.is_empty());
+        assert!(!restored.flat_view);
         restored.exercise_drafts.insert("hello-farm".into(),"fn main() { println!(\"hi\"); }".into());
         let data=serde_json::to_vec(&restored).unwrap();
         let decoded:Save=serde_json::from_slice(&data).unwrap();
