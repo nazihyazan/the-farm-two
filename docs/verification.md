@@ -1,0 +1,19 @@
+# Restoration verification — 2027-01-01
+
+- Frontend: TypeScript and Vite production build passed. Existing bundle-size warning remains.
+- Runtime: all 3 unit tests passed, including new cultivar aliases and unchanged serialized IDs.
+- Real isolated Rust execution: initial harvest produced 26 hay; planting research purchase succeeded; Ruby Beet program compiled and ran.
+- Corrected lessons: `match-entity` and `if-let-option` reference solutions passed every real grader check; the match grader also accepts the legacy `Entity::Carrot` spelling.
+- Browser play: the same program completed 10 API calls, increased Ruby Beet inventory from 40 to 42, and showed no browser console errors.
+- Research tree and 35-lesson Academy opened; compiler window could be moved.
+- Layout inspected at 1440×900 and 390×844; narrow document width equals viewport width (no horizontal overflow).
+- Blender: four original mature editable models, 40 crop cells across five stages/two variants, inventory icons, and four seasonal grass atlases. All crop cells have visible, unclipped alpha bounds (garden-art-validation.json).
+- Independent static review used only OpenCode's `opencode/deepseek-v4.1-flash-free`; four findings fixed. See opencode-review.md.
+- Test fixture was imported only into a separate localhost:8790 preview. Existing localhost:8787 save was not changed.
+- Cargo.lock was byte-identical to the latest upstream branch before integration and remains unchanged in content.
+
+## Limits
+
+No Steam integration, packaging certification, sustained FPS benchmark, full 35-lesson playthrough, or gameplay video has been completed. Desktop window interaction is not covered by the browser checks. The image below is a screenshot of the running browser game, not a design mockup.
+
+![Restored floating workbench and original crops](restored-farm.png)
