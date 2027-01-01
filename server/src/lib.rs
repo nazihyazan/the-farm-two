@@ -1,20 +1,22 @@
 use axum::body::Body;
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{Path as AxumPath, Request, State};
+use axum::middleware::{self, Next};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use farm::economy;
-use farm::types::{GameState, Unlock};
+use farm::types::{GameState, RunOutput, Unlock};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::Mutex;
+
+mod sandbox;
 
 const RUN_TIMEOUT: Duration = Duration::from_secs(5);
 const COMPILE_TIMEOUT: Duration = Duration::from_secs(40);
@@ -25,7 +27,7 @@ struct AppState {
     rlib: PathBuf,
     cache_root: PathBuf,
     web_dist: PathBuf,
-    compile_lock: std::sync::Arc<Mutex<()>>,
+    run_lock: std::sync::Arc<Mutex<()>>,
 }
 
 #[derive(Deserialize)]
@@ -371,7 +373,7 @@ async fn new_game_handler() -> Json<Value> {
 
 async fn unlock_handler(State(_st): State<AppState>, Json(req): Json<UnlockRequest>) -> Json<Value> {
     let mut state = req.state;
-    if !matches!(state.size, 1 | 2 | 4 | 8 | 16 | 32) || state.tiles.len() != (state.size * state.size) as usize {
+    if !state.is_valid() {
         return Json(json!({ "ok": false, "error": "The farm state was malformed. Reset the farm and try again." }));
     }
     match economy::purchase(&mut state, req.tech) {
@@ -380,33 +382,70 @@ async fn unlock_handler(State(_st): State<AppState>, Json(req): Json<UnlockReque
     }
 }
 
-fn hash_key(code: &str, rlib: &Path) -> String {
-    let mut hasher = DefaultHasher::new();
-    code.hash(&mut hasher);
-    rlib.to_string_lossy().hash(&mut hasher);
-    if let Ok(meta) = std::fs::metadata(rlib) {
-        meta.len().hash(&mut hasher);
-        if let Ok(modified) = meta.modified() {
-            if let Ok(dur) = modified.duration_since(UNIX_EPOCH) {
-                dur.as_secs().hash(&mut hasher);
-                dur.subsec_nanos().hash(&mut hasher);
+const MAX_STREAM: u64 = 1024 * 1024;
+const MAX_RESULT: u64 = 64 * 1024 * 1024;
+
+fn diagnostic(message: String) -> Vec<Diagnostic> {
+    vec![Diagnostic {
+        level: "error".into(), code: None, line: None, column: None,
+        end_line: None, end_column: None, rendered: format!("error: {message}"), message,
+    }]
+}
+
+// An interrupted or failed job must never leave executable artifacts in a shared
+// cache. Each run owns a private directory and removes it when the future drops.
+struct JobDir(PathBuf);
+impl JobDir {
+    fn create(root: &Path) -> std::io::Result<Self> {
+        std::fs::create_dir_all(root)?;
+        let root = root.canonicalize()?;
+        for _ in 0..16 {
+            let nonce = NONCE.fetch_add(1, Ordering::Relaxed);
+            let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+            let path = root.join(format!("job-{}-{stamp}-{nonce}", std::process::id()));
+            let mut builder = std::fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            match builder.create(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
             }
         }
+        Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "could not allocate private job directory"))
     }
-    format!("{:016x}", hasher.finish())
+}
+impl Drop for JobDir {
+    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+async fn read_limited<R: AsyncRead + Unpin>(reader: R, limit: u64) -> std::io::Result<Vec<u8>> {
+    let mut data = Vec::new();
+    reader.take(limit + 1).read_to_end(&mut data).await?;
+    if data.len() as u64 > limit {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "output exceeded its size limit"));
+    }
+    Ok(data)
+}
+
+async fn bounded_output(mut child: tokio::process::Child) -> std::io::Result<std::process::Output> {
+    let stdout = child.stdout.take().expect("stdout piped");
+    let stderr = child.stderr.take().expect("stderr piped");
+    let (status, stdout, stderr) = tokio::try_join!(
+        child.wait(), read_limited(stdout, MAX_STREAM), read_limited(stderr, MAX_STREAM)
+    )?;
+    Ok(std::process::Output { status, stdout, stderr })
 }
 
 async fn compile_user_code(
     st: &AppState,
-    hash: &str,
+    build_dir: &Path,
     transformed: &str,
 ) -> Result<PathBuf, Vec<Diagnostic>> {
-    let build_dir = st.cache_root.join("build").join(hash);
     let bin = build_dir.join("farm_program");
-    if bin.exists() {
-        return Ok(bin);
-    }
-    tokio::fs::create_dir_all(&build_dir).await.ok();
     let src = build_dir.join("main.rs");
     if let Err(e) = tokio::fs::write(&src, transformed).await {
         return Err(vec![Diagnostic {
@@ -420,32 +459,19 @@ async fn compile_user_code(
             rendered: format!("error: could not write source file: {e}"),
         }]);
     }
-    let deps = st
-        .rlib
-        .parent()
-        .map(|p| p.join("deps"))
-        .unwrap_or_else(|| PathBuf::from("target/release/deps"));
-    let tmp_bin = build_dir.join(format!("farm_program.tmp{}", NONCE.fetch_add(1, Ordering::Relaxed)));
-    let mut cmd = tokio::process::Command::new("rustc");
-    cmd.arg("--edition=2021")
-        .arg("-C")
-        .arg("opt-level=2")
-        .arg("-C")
-        .arg("debuginfo=0")
-        .arg("--crate-name")
-        .arg("farm_program")
-        .arg("--error-format=json")
-        .arg("--extern")
-        .arg(format!("farm={}", st.rlib.display()))
-        .arg("-L")
-        .arg(format!("dependency={}", deps.display()))
-        .arg("-o")
-        .arg(&tmp_bin)
-        .arg(&src)
-        .current_dir(&build_dir)
-        .stdin(Stdio::null())
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o700);
+    }
+    options.open(&bin).map_err(|e| diagnostic(format!("Could not prepare executable: {e}")))?;
+    let mut cmd = sandbox::compile(&st.rlib, build_dir).map_err(diagnostic)?;
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
     let child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -461,7 +487,7 @@ async fn compile_user_code(
             }]);
         }
     };
-    let output = match tokio::time::timeout(COMPILE_TIMEOUT, child.wait_with_output()).await {
+    let output = match tokio::time::timeout(COMPILE_TIMEOUT, bounded_output(child)).await {
         Ok(Ok(o)) => o,
         Ok(Err(e)) => {
             return Err(vec![Diagnostic {
@@ -491,16 +517,14 @@ async fn compile_user_code(
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let combined = format!("{stderr}\n{stdout}");
-    if output.status.success() && tmp_bin.exists() {
-        tokio::fs::rename(&tmp_bin, &bin).await.ok();
+    if output.status.success() && std::fs::symlink_metadata(&bin).is_ok_and(|m| m.file_type().is_file() && m.len() > 0) {
         return Ok(bin);
     }
-    let _ = tokio::fs::remove_file(&tmp_bin).await;
     let mut diagnostics = parse_rustc_json(&combined);
     let src_str = src.display().to_string();
     for d in diagnostics.iter_mut() {
-        d.rendered = d.rendered.replace(&src_str, "main.rs");
-        d.message = d.message.replace(&src_str, "main.rs");
+        d.rendered = d.rendered.replace(&src_str, "main.rs").replace("/main.rs", "main.rs");
+        d.message = d.message.replace(&src_str, "main.rs").replace("/main.rs", "main.rs");
     }
     if diagnostics.iter().any(|d| d.level == "error") {
         Err(diagnostics)
@@ -561,11 +585,30 @@ fn short_panic_location(panic_line: &str, cache_root: &Path) -> String {
 }
 
 async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) -> Json<Value> {
+    run_request(&st, req).await
+}
+
+/// Direct runner for the native desktop client. No listening socket or browser.
+#[derive(Clone)]
+pub struct LocalRunner { state: AppState }
+impl LocalRunner {
+    pub fn new(options: ServerOptions) -> Self {
+        Self { state: AppState {
+            rlib: options.rlib, cache_root: options.cache_root, web_dist: options.web_dist,
+            run_lock: std::sync::Arc::new(Mutex::new(())),
+        } }
+    }
+    pub async fn run(&self, code: String, state: GameState) -> Value {
+        run_request(&self.state, RunRequest { code, state }).await.0
+    }
+}
+
+async fn run_request(st: &AppState, req: RunRequest) -> Json<Value> {
     if req.code.len() > 200_000 {
         return Json(json!({ "ok": false, "phase": "compile", "message": "Source file is too large (200 KB limit).", "diagnostics": [], "raw": "" }));
     }
     let state = req.state;
-    if !matches!(state.size, 1 | 2 | 4 | 8 | 16 | 32) || state.tiles.len() != (state.size * state.size) as usize {
+    if !state.is_valid() {
         return Json(json!({ "ok": false, "phase": "runtime", "message": "The farm state was malformed. Reset the farm and try again." }));
     }
     if !st.rlib.exists() {
@@ -591,11 +634,22 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
             return Json(json!({ "ok": false, "phase": "compile", "message": "Compilation failed", "diagnostics": [diagnostic], "raw": msg }));
         }
     };
-    let hash = hash_key(&transformed, &st.rlib);
+    // Reject overlapping requests instead of queueing unbounded compiler work.
+    let Ok(_guard) = st.run_lock.try_lock() else {
+        return Json(json!({"ok": false, "phase": "runtime", "message": "A shift is already running."}));
+    };
+    let job = match JobDir::create(&st.cache_root) {
+        Ok(job) => job,
+        Err(e) => return Json(json!({"ok": false, "phase": "compile", "message": format!("Could not create private job: {e}")})),
+    };
+    let build_dir = job.0.join("build");
+    let tmp_dir = job.0.join("run");
+    if let Err(e) = std::fs::create_dir(&build_dir).and_then(|_| std::fs::create_dir(&tmp_dir)) {
+        return Json(json!({"ok": false, "phase": "compile", "message": format!("Could not create job directories: {e}")}));
+    }
     let start_compile = std::time::Instant::now();
     let binary = {
-        let _guard = st.compile_lock.lock().await;
-        match compile_user_code(&st, &hash, &transformed).await {
+        match compile_user_code(st, &build_dir, &transformed).await {
             Ok(bin) => bin,
             Err(diagnostics) => {
                 let raw = diagnostics.iter().map(|d| d.rendered.clone()).collect::<Vec<_>>().join("\n");
@@ -611,15 +665,8 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
     };
     let compile_ms = start_compile.elapsed().as_millis() as u64;
 
-    let tmp_dir = st.cache_root.join("tmp");
-    let _ = tokio::fs::create_dir_all(&tmp_dir).await;
-    let nonce = format!(
-        "{}-{}",
-        NONCE.fetch_add(1, Ordering::Relaxed),
-        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
-    );
-    let state_path = tmp_dir.join(format!("state-{nonce}.json"));
-    let result_path = tmp_dir.join(format!("result-{nonce}.json"));
+    let state_path = tmp_dir.join("state.json");
+    let result_path = tmp_dir.join("result.json");
     let state_json = match serde_json::to_string(&state) {
         Ok(s) => s,
         Err(e) => return Json(json!({ "ok": false, "phase": "runtime", "message": format!("Could not serialize farm state: {e}") })),
@@ -627,11 +674,14 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
     if let Err(e) = tokio::fs::write(&state_path, state_json).await {
         return Json(json!({ "ok": false, "phase": "runtime", "message": format!("Could not write state file: {e}") }));
     }
-    let mut cmd = tokio::process::Command::new(&binary);
-    cmd.env("FARM_STATE_PATH", &state_path)
-        .env("FARM_RESULT_PATH", &result_path)
-        .current_dir(&tmp_dir)
-        .stdin(Stdio::null())
+    if let Err(e) = tokio::fs::File::create(&result_path).await {
+        return Json(json!({"ok": false, "phase": "runtime", "message": format!("Could not create result file: {e}")}));
+    }
+    let mut cmd = match sandbox::run(&binary, &tmp_dir) {
+        Ok(cmd) => cmd,
+        Err(e) => return Json(json!({"ok": false, "phase": "runtime", "message": e})),
+    };
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -643,7 +693,7 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
         }
     };
     let start_run = std::time::Instant::now();
-    let output = match tokio::time::timeout(RUN_TIMEOUT, child.wait_with_output()).await {
+    let output = match tokio::time::timeout(RUN_TIMEOUT, bounded_output(child)).await {
         Ok(Ok(o)) => o,
         Ok(Err(e)) => {
             cleanup(&state_path, &result_path).await;
@@ -686,10 +736,21 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
             "compile_ms": compile_ms,
         }));
     }
-    let result_text = tokio::fs::read_to_string(&result_path).await.unwrap_or_default();
+    // Never follow a symlink produced by player code into the host filesystem.
+    let result_bytes = async {
+        let meta = tokio::fs::symlink_metadata(&result_path).await?;
+        if !meta.file_type().is_file() || meta.len() > MAX_RESULT {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid result file"));
+        }
+        read_limited(tokio::fs::File::open(&result_path).await?, MAX_RESULT).await
+    }.await;
     cleanup(&state_path, &result_path).await;
-    match serde_json::from_str::<Value>(&result_text) {
-        Ok(result) => Json(json!({
+    let result_bytes = match result_bytes {
+        Ok(bytes) => bytes,
+        Err(e) => return Json(json!({"ok": false, "phase": "runtime", "message": format!("Invalid runtime result: {e}")})),
+    };
+    match serde_json::from_slice::<RunOutput>(&result_bytes) {
+        Ok(result) if valid_run(&result, &state) => Json(json!({
             "ok": true,
             "result": result,
             "stdout": stdout,
@@ -697,11 +758,40 @@ async fn run_handler(State(st): State<AppState>, Json(req): Json<RunRequest>) ->
             "compile_ms": compile_ms,
             "run_ms": run_ms,
         })),
+        Ok(_) => Json(json!({"ok": false, "phase": "runtime", "message": "Runtime returned a malformed farm state."})),
         Err(e) => {
-            let _ = state;
             Json(json!({ "ok": false, "phase": "runtime", "message": format!("Runtime returned an unreadable result: {e}"), "stderr": stderr }))
         }
     }
+}
+
+fn valid_run(result: &RunOutput, start: &GameState) -> bool {
+    let meta = &result.meta;
+    result.state.is_valid()
+        && meta.time_start.is_finite() && meta.time_end.is_finite()
+        && (meta.time_start - start.time).abs() < 0.001
+        && meta.time_end >= meta.time_start
+        && meta.time_end <= meta.time_start + farm::types::SHIFT_SECONDS + 0.001
+        && (result.state.time - meta.time_end).abs() < 0.001
+        && result.events.len() <= farm::types::MAX_EVENTS + 2048
+        && result.trace.len() <= farm::types::MAX_TRACE + 512
+        && result.events.iter().all(|e| e.t.is_finite()
+            && e.t >= meta.time_start - 0.001 && e.t <= meta.time_end + 0.001
+            && e.x < 32 && e.y < 32
+            && e.snapshot.as_ref().map_or(true, GameState::is_valid)
+            && e.patches.iter().all(|p| p.i < 1024)
+            && e.unlock.as_ref().map_or(true, |u| u.level <= economy::max_level(u.tech)))
+}
+
+// Reject DNS rebinding: the legacy server must never accept an arbitrary
+// externally controlled Host header, even when it resolves to loopback.
+async fn local_host(req: Request, next: Next) -> Response {
+    let allowed = req.headers().get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<axum::http::uri::Authority>().ok())
+        .is_some_and(|a| matches!(a.host(), "127.0.0.1" | "localhost" | "[::1]"));
+    if !allowed { return StatusCode::FORBIDDEN.into_response(); }
+    next.run(req).await
 }
 
 async fn cleanup(a: &Path, b: &Path) {
@@ -751,7 +841,7 @@ async fn serve_static(dist: &Path, path: &str) -> Response {
             .into_response();
     }
     let clean = path.trim_start_matches('/');
-    if clean.contains("..") {
+    if clean.contains("..") || clean.contains('\\') || clean.contains(':') {
         return (StatusCode::BAD_REQUEST, Body::from("bad path")).into_response();
     }
     let mut file = dist.join(clean);
@@ -762,6 +852,9 @@ async fn serve_static(dist: &Path, path: &str) -> Response {
         }
         file = index;
     }
+    let Ok(root) = tokio::fs::canonicalize(dist).await else { return StatusCode::NOT_FOUND.into_response(); };
+    let Ok(file) = tokio::fs::canonicalize(file).await else { return StatusCode::NOT_FOUND.into_response(); };
+    if !file.starts_with(root) { return StatusCode::FORBIDDEN.into_response(); }
     match tokio::fs::read(&file).await {
         Ok(bytes) => {
             let ct = content_type(&file);
@@ -837,7 +930,6 @@ impl RunningServer {
 /// Starts the farm HTTP server on `127.0.0.1` in a background thread. Returns
 /// once the listener is bound, so the returned port is immediately usable.
 pub fn start(options: ServerOptions) -> Result<RunningServer, String> {
-    let _ = std::fs::create_dir_all(options.cache_root.join("tmp"));
     let (tx, rx) = std::sync::mpsc::channel::<Result<u16, String>>();
     let opts = options.clone();
     let handle = std::thread::Builder::new()
@@ -871,7 +963,7 @@ pub fn start(options: ServerOptions) -> Result<RunningServer, String> {
                     rlib: opts.rlib.clone(),
                     cache_root: opts.cache_root.clone(),
                     web_dist: opts.web_dist.clone(),
-                    compile_lock: std::sync::Arc::new(Mutex::new(())),
+                    run_lock: std::sync::Arc::new(Mutex::new(())),
                 };
                 let app = Router::new()
                     .route("/api/catalog", get(catalog_handler))
@@ -881,7 +973,8 @@ pub fn start(options: ServerOptions) -> Result<RunningServer, String> {
                     .route("/api/health", get(|| async { Json(json!({ "ok": true })) }))
                     .route("/", get(index_handler))
                     .route("/{*path}", get(static_handler))
-                    .with_state(state);
+                    .with_state(state)
+                    .layer(middleware::from_fn(local_host));
                 if let Err(e) = axum::serve(listener, app).await {
                     eprintln!("server error: {e}");
                 }

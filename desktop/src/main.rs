@@ -15,13 +15,12 @@ use tao::{
 use wry::{NewWindowResponse, WebViewBuilder};
 
 fn main() {
-    // Prefer PORT when explicitly set; otherwise let the OS pick a free port so
-    // the desktop app never clashes with a running dev server or another copy.
+    // A stable origin is necessary for the legacy webview localStorage save.
     let mut options = ServerOptions::from_env(None);
     options.port = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse::<u16>().ok())
-        .unwrap_or(0);
+        .unwrap_or(8788);
     let server = match start(options) {
         Ok(server) => server,
         Err(err) => {
