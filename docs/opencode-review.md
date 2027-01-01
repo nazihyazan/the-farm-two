@@ -42,3 +42,12 @@ No cargo build/test, npm build/typecheck, rustc execution, Blender, desktop/webv
 ## Resolution
 
 All four findings were addressed after this review: legacy Debug expectations restored, both crop spellings accepted, launcher comment corrected, and native sandbox preflight aligned.
+
+## Dashboard design assistance
+
+A separate bounded design brief (selectors and visual requirements only) was
+sent to `opencode/muse-ember-1.1-free`. It produced the dashboard stylesheet and
+a short rationale. Integration corrected selectors against the actual UI,
+removed nested resource frames, tuned spacing, and retained the movable-window
+layout. An earlier free DeepSeek styling attempt was stopped after stalling.
+No paid model was used for either OpenCode task.

@@ -1,6 +1,7 @@
 # Restoration verification — 2027-01-01
 
 - Frontend: TypeScript and Vite production build passed. Existing bundle-size warning remains.
+- Desktop and server: final merged release builds passed.
 - Runtime: all 3 unit tests passed, including new cultivar aliases and unchanged serialized IDs.
 - Real isolated Rust execution: initial harvest produced 26 hay; planting research purchase succeeded; Ruby Beet program compiled and ran.
 - Corrected lessons: `match-entity` and `if-let-option` reference solutions passed every real grader check; the match grader also accepts the legacy `Entity::Carrot` spelling.
@@ -17,3 +18,12 @@
 No Steam integration, packaging certification, sustained FPS benchmark, full 35-lesson playthrough, or gameplay video has been completed. Desktop window interaction is not covered by the browser checks. The image below is a screenshot of the running browser game, not a design mockup.
 
 ![Restored floating workbench and original crops](restored-farm.png)
+
+## Follow-up design validation
+
+The simplified map and Muse-assisted dashboard passed a fresh production build.
+The new ground was rendered in local Blender (16 seasonal tiles, plus an editable
+soil scene). The updated camera rotated 90 degrees and reset correctly. At
+390×844 the page stayed within 390px, with the editor below the field. Dismissing
+the hint panel remained effective after reloading. The screenshot above now shows
+this revised design. Rust gameplay/economy behavior was not changed by this pass.

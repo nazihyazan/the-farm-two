@@ -26,7 +26,7 @@ export interface SeasonInfo {
 
 export const SEASON_INFO: Record<Season, SeasonInfo> = {
   spring: { id: 'spring', label: 'Spring', blurb: 'Bright fresh grass and blossom petals on the breeze.' },
-  summer: { id: 'summer', label: 'Summer', blurb: 'Vivid green fields and sunlit orange soil.' },
+  summer: { id: 'summer', label: 'Summer', blurb: 'Muted meadow grass and softly furrowed earth.' },
   autumn: { id: 'autumn', label: 'Autumn', blurb: 'Golden-olive grass with drifting amber leaves.' },
   winter: { id: 'winter', label: 'Winter', blurb: 'Frosted snow tiles with gentle falling flakes.' },
 };

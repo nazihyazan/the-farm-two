@@ -16,3 +16,7 @@ blender -b -noaudio -t 4 --python-exit-code 1 --python tools/blender/render_gard
 ```
 
 Intermediate renders are cached in `/tmp/farm-garden-collection`; remove the relevant generated PNGs there when changing model geometry, lighting or materials. Serialized crop IDs remain `carrot`, `pumpkin` and `sunflower` for old saves; public Rust aliases are `Entity::Beet`, `Entity::Squash` and `Entity::Flax`.
+
+`quiet-soil.blend` is the cultivated ground specimen. Rebuild its four seasonal
+2×2 atlases with `blender --background -noaudio --python tools/blender/render_quiet_ground.py`.
+It uses shallow modelled furrows and sparse earth granules, without crop-like weeds.

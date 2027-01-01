@@ -53,11 +53,11 @@ import {
   type ToastTone,
 } from './components/Overlays';
 import { BrandMark } from './icons';
-import { tutorialProgress } from './data/tutorial';
 
 type Phase = 'idle' | 'playing' | 'paused';
 
 const INTRO_KEY = 'rewritten-intro-seen-v1';
+const HINTS_OPEN_KEY = 'rewritten-hints-open-v1';
 const TROPHY_SEEN_KEY = 'rewritten-trophies-seen-v1';
 
 function buildSuccessOutput(res: RunSuccess, meta: RunMeta): ConsoleLine[] {
@@ -197,11 +197,15 @@ export default function App() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(() => {
     try {
-      return localStorage.getItem(INTRO_KEY) === '1';
+      const saved = localStorage.getItem(HINTS_OPEN_KEY);
+      return saved === null ? localStorage.getItem(INTRO_KEY) === '1' : saved === '1';
     } catch {
       return false;
     }
   });
+  useEffect(() => {
+    try { localStorage.setItem(HINTS_OPEN_KEY, tutorialOpen ? '1' : '0'); } catch { /* Session-only preference. */ }
+  }, [tutorialOpen]);
   const [buying, setBuying] = useState<UnlockId | null>(null);
   const buyingRef = useRef<UnlockId | null>(null);
   buyingRef.current = buying;
@@ -795,8 +799,7 @@ export default function App() {
   const shiftsDone = state.stats.shifts ?? 0;
   const shiftNumber = active ? shiftsDone + 1 : Math.max(1, shiftsDone);
   const locked = phase !== 'idle' || compiling;
-  const tutorialComplete = tutorialProgress(state).complete;
-  const tutorialShown = tutorialOpen || tutorialComplete;
+  const tutorialShown = tutorialOpen;
 
   return (
     <div className="app-shell" data-season={season}>

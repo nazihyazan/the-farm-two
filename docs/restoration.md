@@ -10,3 +10,12 @@ Original crop set: Ruby Beet, Moon Squash, Blue Flax. These replace the visual c
 Blender source: tools/blender/render_garden_collection.py. Editable mature specimens are saved under assets/blender; five growth stages and two variants use the existing atlas/anchor contracts. Review assets and the restored interface in the game before declaring complete.
 
 Checks: frontend build, Rust alias/save compatibility tests, desktop build, real run/harvest/research, lesson navigation, window drag, desktop and narrow layout, and crop gallery. Save data must not be reset to demonstrate the work.
+
+## Map and dashboard refinement
+
+The follow-up design removes the crowded apron decorations and hard blue water
+triangles. The camera starts near overhead with mild perspective, a thin slab,
+quiet meadow margin and soft shadow. Soil uses a new original Blender bake with
+shallow furrows; moisture remains visible through earth darkening and its meters.
+The compiler and controls use larger type and restrained surfaces. Existing
+camera preferences remain valid; Reset camera applies the new composition.
