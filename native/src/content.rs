@@ -31,6 +31,7 @@ pub struct Achievement { pub id: String, pub title: String, pub description: Str
 #[derive(Deserialize)]
 pub struct Exercise {
     pub id: String, pub title: String, pub concept: String, pub objective: String,
+    pub summary: String, pub minutes: Option<u32>,
     pub starter: String, pub solution: String, pub hints: Vec<String>, pub goals: Vec<String>,
     pub chapter: Option<u32>, pub league: Option<u32>, pub xp: Option<u32>,
     pub gold: Option<u64>, pub silver: Option<u64>, spec: TrainingSpec,

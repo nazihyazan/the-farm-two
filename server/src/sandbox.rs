@@ -10,7 +10,10 @@ fn base() -> Result<Command, String> {
     }
     let mut cmd = Command::new("/usr/bin/bwrap");
     cmd.env_clear().args([
-        "--unshare-all", "--disable-userns", "--new-session", "--die-with-parent",
+        // Ubuntu's bubblewrap treats --unshare-all's user namespace as
+        // optional. Require it explicitly so --disable-userns is accepted
+        // and isolation cannot silently degrade.
+        "--unshare-all", "--unshare-user", "--disable-userns", "--new-session", "--die-with-parent",
         "--cap-drop", "ALL", "--clearenv", "--setenv", "PATH", "/usr/bin:/bin",
         "--setenv", "HOME", "/tmp", "--setenv", "TMPDIR", "/tmp",
         "--ro-bind", "/usr", "/usr",

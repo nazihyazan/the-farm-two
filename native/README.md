@@ -13,9 +13,18 @@ farm simulation. No Node, WebView, browser, or listening HTTP socket is used by 
 The legacy desktop/web code remains available while the native renderer and editor are verified.
 
 ## Included
-- Farm code editor, real Rust shifts, research, resources, four season visual themes, replay/pause/step/skip.
+- Two-pane workbench: large axonometric field and a resizable Rust editor. Research, lesson library,
+  reference, templates, trophies and settings are on-demand windows.
+- Original ground, wall, plant and drone atlases; depth ordering, moisture shading, contact shadows,
+  crop growth stages, drag/zoom/grid and tile inspection.
+- Continuous trace-based movement (including wrapped edges), eight directional drone sprite views,
+  animated rotors, activity feedback, source-line highlight and API-boundary stepping.
+- Native lexical Rust highlighting, line numbers, diagnostics and a collapsible output console.
+- F5 / Ctrl+Enter runs, F6 steps; 0.5×–32× replay speed.
 - All 35 Academy and 32 Trials seeds, hints, solutions, deterministic training plots and translated
-  grading rules; progression, XP, medals and all 24 trophy conditions.
+  grading rules; progression, XP, medals and all 24 trophy conditions. Each Academy lesson has a
+  concept explanation, before/after goal checklist, progressive hints, worked solution and
+  per-exercise autosaved source draft; the next unlocked exercise is selected automatically.
 - Native autosave (atomic file replacement) with exact RNG, and manual JSON import of existing main-farm
   saves. User data path: `$XDG_DATA_HOME/the-farm-two/save.json` (or `~/.local/share`, Windows
   LocalAppData, macOS Application Support). Override with `FARM_SAVE_DIR`.
@@ -23,10 +32,10 @@ The legacy desktop/web code remains available while the native renderer and edit
 
 ## Before Steam shipping — not a production release
 - Run the CI checks and manual UI/playthrough tests; compare all solutions, grade outcomes, animation
-  timings and 32×32 performance against the web version. Native renderer is top-down sprite-based,
-  not the old perspective scene. The native editor is basic, without CodeMirror's completion and
-  semantic highlighting; the tutorial coach, sound, fine-grained drone interpolation and all web
-  settings are not yet ported. Old Academy/Trials progress stored separately in browser storage is
+  timings and 32×32 performance against the web version. Native visuals are axonometric 2.5D
+  with baked sprites rather than a realtime 3D engine. The editor has lexical coloring but no
+  rust-analyzer completion or semantic diagnostics beyond real compiler messages. Sound and
+  the original guided farm tutorial coach remain to be ported. Old Academy/Trials progress stored separately in browser storage is
   not imported automatically. Main save import is manual.
 - Compiler and runtime are isolated using bubblewrap namespaces plus inherited per-process limits.
   This is defense in depth, not a formal security audit. Aggregate cgroup quotas and dedicated
@@ -42,3 +51,10 @@ The legacy desktop/web code remains available while the native renderer and edit
   controller input, Windows support, cloud-save mapping, Steam SDK/achievement integration and
   distribution licensing. Benchmark startup, RAM, frame time, compile time and package size; a Rust
   UI is not itself proof of performance.
+
+## UI verification
+The CI job captures actual native windows under Xvfb using two deterministic, non-persistent
+fixtures (an 8×8 farm and a training lesson), published as the `native-ui-preview` artifact.
+The screenshot fixture never writes into player saves. The native unit tests cover atlas
+stage selection, camera projection, motion interpolation/wrapping, source preservation,
+lesson note coverage and backward-compatible drafts. CI and manual review are still required.
