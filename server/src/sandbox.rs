@@ -67,10 +67,15 @@ pub fn compile(rlib: &Path, work: &Path) -> Result<Command, String> {
     limit(&mut cmd, true);
     // Linkers may rename their output, so compile in bounded tmpfs, then
     // copy to one precreated, writable host file. No source in shell arguments.
+    // Debian's cc symlink goes through /etc/alternatives, outside the sandbox.
+    // Select an installed compiler driver without exposing host /etc.
+    let linker = ["/usr/bin/gcc", "/usr/bin/clang"].into_iter()
+        .find(|path| Path::new(path).is_file())
+        .ok_or("Install a C linker driver (gcc or clang).")?;
     cmd.args(["/usr/bin/sh", "-c",
         "set -e; \"$@\"; cat /tmp/farm_program > /farm_program", "farm-compile",
         "/toolchain/bin/rustc", "--sysroot", "/toolchain", "--edition=2021",
-        "-C", "opt-level=1", "-C", "debuginfo=0", "--crate-name", "farm_program",
+        "-C", &format!("linker={linker}"), "-C", "lto=thin", "-C", "opt-level=1", "-C", "debuginfo=0", "--crate-name", "farm_program",
         "--error-format=json", "--extern", "farm=/libfarm.rlib", "-L", "dependency=/farm-deps",
         "-o", "/tmp/farm_program", "/main.rs"]);
     Ok(cmd)

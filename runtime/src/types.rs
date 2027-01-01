@@ -58,8 +58,8 @@ impl Item {
         match self {
             Item::Hay => "Hay",
             Item::Wood => "Wood",
-            Item::Carrot => "Carrot",
-            Item::Pumpkin => "Pumpkin",
+            Item::Carrot => "Ruby Beet",
+            Item::Pumpkin => "Moon Squash",
             Item::Power => "Power",
             Item::Cactus => "Cactus",
             Item::Gold => "Gold",
@@ -75,7 +75,7 @@ impl Item {
             Item::Wood => "Chopped from bushes and trees. Builds bigger farms.",
             Item::Carrot => "Root currency that likes damp soil.",
             Item::Pumpkin => "Fused clusters cube their harvest. Mind the rot.",
-            Item::Power => "Sunflower electricity. Pays for late-game automation.",
+            Item::Power => "Blue flax energy. Pays for late-game automation.",
             Item::Cactus => "Sorted cacti chain-harvest for quadratic payouts.",
             Item::Gold => "Treasure pulled out of hedge mazes.",
             Item::WeirdSubstance => "A fertilized byproduct that grows mazes.",
@@ -643,5 +643,36 @@ mod wire_tests {
         let state: GameState = serde_json::from_value(json).unwrap();
         assert_eq!(state.rng, 123456);
         assert!(state.is_valid());
+    }
+}
+
+// Original garden cultivars. Keep wire values and old source programs compatible.
+#[allow(non_upper_case_globals)]
+impl Entity {
+    pub const Beet: Self = Self::Carrot;
+    pub const Squash: Self = Self::Pumpkin;
+    pub const Flax: Self = Self::Sunflower;
+    pub const DeadSquash: Self = Self::DeadPumpkin;
+}
+#[allow(non_upper_case_globals)]
+impl Item {
+    pub const Beet: Self = Self::Carrot;
+    pub const Squash: Self = Self::Pumpkin;
+}
+#[allow(non_upper_case_globals)]
+impl Unlock {
+    pub const Beets: Self = Self::Carrots;
+    pub const Squashes: Self = Self::Pumpkins;
+    pub const Flax: Self = Self::Sunflowers;
+}
+#[cfg(test)]
+mod cultivar_compatibility {
+    use super::*;
+    #[test]
+    fn new_cultivars_keep_existing_save_ids() {
+        assert_eq!(serde_json::to_string(&Entity::Beet).unwrap(), "\"carrot\"");
+        assert_eq!(serde_json::from_str::<Entity>("\"pumpkin\"").unwrap(), Entity::Squash);
+        assert_eq!(serde_json::to_string(&Unlock::Flax).unwrap(), "\"sunflowers\"");
+        assert_eq!(Item::Beet.id(), Item::Carrot.id());
     }
 }

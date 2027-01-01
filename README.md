@@ -1,15 +1,14 @@
 # The Farmer Was Rewritten — Rust Edition
 
-> **Native Rust migration (experimental):** the default `./desktop.sh` now launches the Rust-only
-> egui client without Node or WebView. See [native/README.md](native/README.md) for goals,
-> supported features, security requirements, and pending release checks. The original browser
-> interface is retained as a compatibility reference. Linux must have bubblewrap and user namespaces
-> for player-code execution; other platforms reject execution until a sandbox is implemented.
+> **Original scene restored:** `./desktop.sh` launches the original floating-window game.
+> The experimental two-pane native client is still available with `./native-desktop.sh`.
+> Ruby Beet, Moon Squash and Blue Flax are original Blender cultivars; existing saves and API names remain compatible.
+> See [restoration notes](docs/restoration.md).
 
 
 A complete desktop farm-automation game inspired by *The Farmer Was Replaced*, rebuilt around **real Rust compilation**. You write a Rust program in the in-game editor, the embedded local Axum server compiles it with `rustc` and links it against the `farm` runtime, and your program runs for one 60-second simulated shift. It runs as a native desktop window (GTK/WebKit shell) and is also served in any browser.
 
-The farm is a **rotatable realistic 3D diorama on a muted slate stage**: golden sunlight from the top-left, a thick studded soil slab set in a meadow apron, furrowed orange-brown soil, vivid green grassland, modelled props (scarecrow, well, hay cart, beehive and more), leaf-by-leaf trees and deep-ribbed pumpkins (including giant fused square mega-pumpkins) and a glossy black tricopter drone with spinning tri-blade rotors and a glowing red belly sensor. The interface is built from floating charcoal windows with taupe title bars, olive-green window buttons, orange-red action controls and gold-bordered research cards. Four cosmetic **seasons** (spring, summer, autumn, winter) reskin the island, and the drone answers mistakes with playful speech bubbles.
+The farm uses the original floating-window interface: draggable code and research windows above a blue-grey scene. The new Blender collection includes clover, Ruby Beet, Moon Squash and Blue Flax, with five growth stages and two variants. Four seasons recolor the ground. The existing drone, research economy, lessons and save format remain in place.
 
 Learning is graded from easy to hard: a guided **7-step academy** teaches you to move objects first, then to create them with your own Rust code, the **Rust Trail Academy** takes you from `println!` to closures and drone fleets across 35 real-Rust lessons, and **Harvest Trials** turns everything you learned into 32 single-shift challenges across four leagues — each graded Bronze, Silver or Gold on how few actions your program needs.
 
@@ -23,7 +22,7 @@ Requirements: Rust toolchain (`cargo` / `rustc` 1.99+), Node.js 22+ and npm, plu
 ./desktop.sh
 ```
 
-`desktop.sh` rebuilds the web UI only when it is missing or stale, builds the `farm`, `farm_server` and `farm_desktop` release binaries offline, and opens **The Farmer Was Rewritten — Rust Edition** in its own native window (1500×950, resizable). The embedded server picks a free local port automatically, so it never clashes with a dev server; use `PORT=8787 ./desktop.sh` to pin one. `desktop/farm-rewritten.desktop` is a ready-made launcher entry you can copy into your applications folder.
+`desktop.sh` rebuilds the web UI only when it is missing or stale, builds the `farm`, `farm_server` and `farm_desktop` release binaries offline, and opens **The Farmer Was Rewritten — Rust Edition** in its own native window (1500×950, resizable). The desktop server uses a stable local port (8788) so browser-backed saves persist; set `PORT` explicitly to change it. `desktop/farm-rewritten.desktop` is a ready-made launcher entry you can copy into your applications folder.
 
 ### Browser mode
 

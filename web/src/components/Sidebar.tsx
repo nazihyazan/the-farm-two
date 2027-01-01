@@ -212,12 +212,12 @@ plant(Entity::Tree);
   },
   carrots: {
     steps: [
-      'Till Grassland into Soil before sowing Carrot seeds.',
-      'Harvest ripe Carrots for Carrot items.',
-      'Complete the level to add +1 Carrot per harvest.',
+      'Till Grassland into Soil before sowing Beet seeds.',
+      'Harvest ripe Beets for Beet items.',
+      'Complete the level to add +1 Beet per harvest.',
     ],
     code: `till();
-plant(Entity::Carrot);
+plant(Entity::Beet);
 if can_harvest() {
     harvest();
 }`,
@@ -238,29 +238,29 @@ if can_harvest() {
       'Fertilize a growing crop once for an instant growth boost.',
       'Harvest the fertilized crop later for bonus Weird Substance.',
     ],
-    code: `plant(Entity::Pumpkin);
+    code: `plant(Entity::Squash);
 use_item(Item::Fertilizer);`,
   },
   pumpkins: {
     steps: [
-      'Plant Pumpkins on tilled Soil and let them mature.',
-      'Fill a k×k square with ripe Pumpkins so they fuse into one block.',
+      'Plant Squashes on tilled Soil and let them mature.',
+      'Fill a k×k square with ripe Squashes so they fuse into one block.',
       'Harvest any tile in the square to cash out the whole fused payout.',
     ],
     code: `till();
-plant(Entity::Pumpkin);
+plant(Entity::Squash);
 if can_harvest() {
     harvest();
 }`,
   },
   sunflowers: {
     steps: [
-      'Sow Sunflowers on tilled Soil to generate Power.',
-      'Grow 10+ Sunflowers and harvest a highest-petal bloom for a 5× payout.',
+      'Sow Flax on tilled Soil to generate Power.',
+      'Grow 10+ Flax and harvest a highest-petal bloom for a 5× payout.',
       'Complete the level to raise base Power by +2.',
     ],
     code: `till();
-plant(Entity::Sunflower);
+plant(Entity::Flax);
 if can_harvest() {
     harvest();
 }`,
@@ -325,7 +325,7 @@ plant(Entity::Grass);
   leaderboard: {
     steps: [
       'Automate the whole farm: crops, drones, mazes and rotation.',
-      'Bank 500 Gold, 900 Power, 1500 Pumpkin and 600 Cactus.',
+      'Bank 500 Gold, 900 Power, 1500 Squash and 600 Cactus.',
       'Buy the final badge to unlock Rewrite and a permanent Legacy star.',
     ],
     code: `println!(
@@ -849,7 +849,7 @@ function ApiPanel() {
         <section className="api-group">
           <div className="api-group-head">
             <h3>Enums & types</h3>
-            <p>Variants are written after the enum name with two colons, e.g. <code>Entity::Carrot</code>.</p>
+            <p>Variants are written after the enum name with two colons, e.g. <code>Entity::Beet</code>.</p>
           </div>
           <div className="api-types">
             {types.map((t) => (

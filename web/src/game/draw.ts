@@ -4110,7 +4110,7 @@ export interface MapView {
   zoom: number;
 }
 
-export const DEFAULT_MAP_VIEW: MapView = { yaw: -0.17, tilt: 0.62, zoom: 1.02 };
+export const DEFAULT_MAP_VIEW: MapView = { yaw: -0.18, tilt: 0.72, zoom: 1.0 };
 
 const MAP3D_WORLD = 1024;
 const MAP3D_CAM_D = 3.05;
@@ -4197,7 +4197,7 @@ function makeMapProjector(
   const availH = Math.max(40, height - padTop - padBottom);
   const fit =
     Math.min(availW / Math.max(0.001, maxX - minX), availH / Math.max(0.001, maxY - minY)) *
-    zoom;
+    zoom * (0.32 + 0.68 * Math.min(1, Math.sqrt(size / 8)));
   const tx = padX + availW / 2 - ((minX + maxX) / 2) * fit;
   const ty = padTop + availH / 2 - ((minY + maxY) / 2) * fit;
 

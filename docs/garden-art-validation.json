@@ -1,0 +1,30 @@
+{
+  "renderer": "Blender Cycles CPU",
+  "license": "MIT, original authored geometry",
+  "checks": [
+    {
+      "kind": "grass",
+      "growth_stages": 5,
+      "variants": 2,
+      "unclipped": true
+    },
+    {
+      "kind": "carrot",
+      "growth_stages": 5,
+      "variants": 2,
+      "unclipped": true
+    },
+    {
+      "kind": "pumpkin",
+      "growth_stages": 5,
+      "variants": 2,
+      "unclipped": true
+    },
+    {
+      "kind": "sunflower",
+      "growth_stages": 5,
+      "variants": 2,
+      "unclipped": true
+    }
+  ]
+}

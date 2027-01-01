@@ -1,0 +1,35 @@
+/* Restoration refinements: keep the original floating-window scene. */
+html, body {
+  background: #7b9099 !important;
+  background-image: none !important;
+}
+.studio-panel, .guide-window, .sidebar-panel {
+  border: 1px solid #b7ac8a !important;
+  border-radius: 3px !important;
+  box-shadow: 0 8px 24px #16252c40, 0 0 0 1px #262b2c !important;
+}
+.studio-head, .guide-head, .sidebar-tabs {
+  background: linear-gradient(#68675d, #53544c) !important;
+  border-bottom: 1px solid #30332f !important;
+  box-shadow: inset 0 1px #ffffff18 !important;
+}
+.studio-panel .cm-editor, .studio-panel .cm-scroller,
+.studio-panel .cm-content { background: #232522 !important; }
+.studio-panel .cm-gutters { background: #20221f !important; color: #8d9185 !important; }
+.studio-panel .cm-activeLine { background: #ffffff07 !important; }
+.studio-panel .cm-activeLineGutter { background: #35372e !important; }
+.resource-chip { min-height: 31px; gap: 7px; }
+.res-icon img { width: 27px; height: 27px; filter: drop-shadow(0 1px 1px #0008); }
+@media (min-width: 1000px) {
+  .studio-panel { width: min(430px, 34vw); height: min(60dvh, 540px); }
+}
+html body .app-shell { background: #7b9099 !important; }
+html body .app-shell .studio-panel,
+html body .app-shell .guide-window,
+html body .app-shell .sidebar-panel {
+  border: 1px solid #b7ac8a !important;
+  box-shadow: 0 8px 24px #16252c40, 0 0 0 1px #262b2c !important;
+}
+@media (min-width: 1000px) {
+  .workspace.has-editor .farm-stage .canvas-shell { transform: translateX(min(10vw, 150px)); }
+}

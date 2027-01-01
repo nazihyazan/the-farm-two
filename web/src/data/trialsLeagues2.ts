@@ -25,7 +25,7 @@ function cactusTiles(grid: number[]): CactusTile[] {
 const GRASS_8x8 = Array.from({ length: 64 }, (_, i) => [i, { plant: 'grass', mature: true }] as [number, { plant: 'grass'; mature: true }]);
 const GRASS_16x16 = Array.from({ length: 256 }, (_, i) => [i, { plant: 'grass', mature: true }] as [number, { plant: 'grass'; mature: true }]);
 
-/** 8×8 checkerboard: even parity (x + y even) is Grass, odd parity is Carrot. */
+/** 8×8 checkerboard: even parity (x + y even) is Grass, odd parity is Beet. */
 const CHECKER_8x8 = Array.from({ length: 64 }, (_, i) => {
   const x = i % 8;
   const y = Math.floor(i / 8);
@@ -34,7 +34,7 @@ const CHECKER_8x8 = Array.from({ length: 64 }, (_, i) => {
     : ([i, { plant: 'carrot', mature: true }] as [number, { plant: 'carrot'; mature: true }]);
 });
 
-/** 8×8 Solar Guild layout: even parity is a 15-petal Sunflower, odd parity a Carrot. */
+/** 8×8 Solar Guild layout: even parity is a 15-petal Flax, odd parity a Beet. */
 const SOLAR_8x8 = Array.from({ length: 64 }, (_, i) => {
   const x = i % 8;
   const y = Math.floor(i / 8);
@@ -160,14 +160,14 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrot={}", num_items(Item::Carrot));
+    println!("carrot={}", num_items(Item::Beet));
 }
 `;
 
 const DOUBLE_ROTATION_RUST = `use farm::*;
 
 fn main() {
-    // Round 1: ripe Carrots after Grass — every tile claims the rotation bonus.
+    // Round 1: ripe Beets after Grass — every tile claims the rotation bonus.
     for _ in 0..4 {
         for _ in 0..4 {
             harvest();
@@ -186,7 +186,7 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrot={} hay={}", num_items(Item::Carrot), num_items(Item::Hay));
+    println!("carrot={} hay={}", num_items(Item::Beet), num_items(Item::Hay));
 }
 `;
 
@@ -408,24 +408,24 @@ fn main() {
     league: 3,
     title: 'Rotation Run',
     concept: 'crop rotation',
-    summary: 'Harvest a field of Carrots that last grew Grass to claim the rotation bonus.',
+    summary: 'Harvest a field of Beets that last grew Grass to claim the rotation bonus.',
     objective:
-      'Every tile remembers the last crop harvested from it. These 16 tiles last grew Grass, and now hold ripe Carrots. With Crop Rotation Lv 1, harvesting a different crop adds ceil(base yield × 10%) = ceil(2 × 0.1) = 1 bonus, so each Carrot pays 3 instead of 2. Harvest all 16 for 48 Carrot and 16 rotated harvests. The starter clears only the first tile.',
+      'Every tile remembers the last crop harvested from it. These 16 tiles last grew Grass, and now hold ripe Beets. With Crop Rotation Lv 1, harvesting a different crop adds ceil(base yield × 10%) = ceil(2 × 0.1) = 1 bonus, so each Beet pays 3 instead of 2. Harvest all 16 for 48 Beet and 16 rotated harvests. The starter clears only the first tile.',
     starter: `use farm::*;
 
 fn main() {
-    harvest(); // last crop was Grass: 2 + 1 rotation = 3 Carrot
-    println!("carrot={}", num_items(Item::Carrot));
+    harvest(); // last crop was Grass: 2 + 1 rotation = 3 Beet
+    println!("carrot={}", num_items(Item::Beet));
 }
 `,
     solution: ROTATION_RUN_RUST,
     hints: [
       'A tile remembers its previous harvest in `last_crop`. Harvesting a different crop kind on that tile earns the Crop Rotation bonus automatically — no extra call is needed.',
       'Sweep all 16 tiles with two nested `0..4` loops. Four East moves wrap back to x = 0, then one North move starts the next row.',
-      'Every tile starts with `last_crop` set to Grass, so all 16 Carrot harvests pay 3 Carrot: 16 × 3 = 48 Carrot and 16 rotated harvests.',
+      'Every tile starts with `last_crop` set to Grass, so all 16 Beet harvests pay 3 Beet: 16 × 3 = 48 Beet and 16 rotated harvests.',
     ],
     goals: [
-      'Harvest all 16 rotated Carrots (48 Carrot banked)',
+      'Harvest all 16 rotated Beets (48 Beet banked)',
       'Trigger the rotation bonus on all 16 tiles',
     ],
     spec: {
@@ -449,7 +449,7 @@ fn main() {
     concept: 'unlock + expand',
     summary: 'Buy Land Expansion Lv 3 mid-shift and harvest a whole new 8×8 farm.',
     objective:
-      'You start on a 2×2 plot with exactly enough savings for Land Expansion Lv 3: 180 Hay, 90 Wood and 40 Carrot. Call `unlock(Unlock::Expand)` to grow the farm to 8×8, wait for the freshly sprouted wild Grass to ripen, then sweep all 64 tiles. Grass Cultivar Lv 2 pays 3 Hay each, so the new field is worth 192 Hay. The starter harvests the empty 2×2 plot and never expands.',
+      'You start on a 2×2 plot with exactly enough savings for Land Expansion Lv 3: 180 Hay, 90 Wood and 40 Beet. Call `unlock(Unlock::Expand)` to grow the farm to 8×8, wait for the freshly sprouted wild Grass to ripen, then sweep all 64 tiles. Grass Cultivar Lv 2 pays 3 Hay each, so the new field is worth 192 Hay. The starter harvests the empty 2×2 plot and never expands.',
     starter: `use farm::*;
 
 fn main() {
@@ -467,7 +467,7 @@ fn main() {
     solution: `use farm::*;
 
 fn main() {
-    unlock(Unlock::Expand); // 180 Hay + 90 Wood + 40 Carrot → fresh 8×8 field
+    unlock(Unlock::Expand); // 180 Hay + 90 Wood + 40 Beet → fresh 8×8 field
     while !can_harvest() {
     } // new wild Grass needs about a second to ripen
     for _ in 0..8 {
@@ -481,7 +481,7 @@ fn main() {
 }
 `,
     hints: [
-      'The 2×2 plot is empty, so the starter finishes with nothing. The silo holds 180 Hay, 90 Wood and 40 Carrot — check `get_cost(Unlock::Expand)` if you are unsure.',
+      'The 2×2 plot is empty, so the starter finishes with nothing. The silo holds 180 Hay, 90 Wood and 40 Beet — check `get_cost(Unlock::Expand)` if you are unsure.',
       '`unlock(Unlock::Expand)` buys the next level immediately and resets the field to an 8×8 Grassland covered in young wild Grass. It costs no turn — only the resources.',
       'Wait once with `while !can_harvest() {}` at the corner so the new Grass ripens, then sweep the field with two nested `0..8` loops. 64 harvests × 3 Hay = 192 Hay.',
     ],
@@ -507,11 +507,11 @@ fn main() {
   {
     id: 'great-pumpkin',
     league: 3,
-    title: 'Great Pumpkin',
+    title: 'Great Squash',
     concept: '3×3 fusion + rot repair',
-    summary: 'Grow a fused 3×3 Pumpkin square, replanting every rotted seed.',
+    summary: 'Grow a fused 3×3 Squash square, replanting every rotted seed.',
     objective:
-      'Pumpkins fuse into the largest all-ripe square when harvested: a 3×3 block (side k = 3) pays k² × k × level = 9 × 3 × 2 = 54 Pumpkin in one harvest. But one seed in five is doomed and rots into a `DeadPumpkin` at maturity. Plant a 3×3 block, wait for maturity, replant every `Entity::DeadPumpkin` tile until the whole square is healthy, then harvest at the corner for 54 Pumpkin (`max_fusion` = 9). The starter settles for a 2×2 square.',
+      'Squashes fuse into the largest all-ripe square when harvested: a 3×3 block (side k = 3) pays k² × k × level = 9 × 3 × 2 = 54 Squash in one harvest. But one seed in five is doomed and rots into a `DeadSquash` at maturity. Plant a 3×3 block, wait for maturity, replant every `Entity::DeadSquash` tile until the whole square is healthy, then harvest at the corner for 54 Squash (`max_fusion` = 9). The starter settles for a 2×2 square.',
     starter: `use farm::*;
 
 fn go_to(x: u32, y: u32) {
@@ -528,7 +528,7 @@ fn wait_and_repair(x0: u32, y0: u32, w: u32) {
             for x in x0..x0 + w {
                 for y in y0..y0 + w {
                     go_to(x, y);
-                    if get_entity_type() == Some(Entity::Pumpkin) && !can_harvest() {
+                    if get_entity_type() == Some(Entity::Squash) && !can_harvest() {
                         growing = true;
                     }
                 }
@@ -539,8 +539,8 @@ fn wait_and_repair(x0: u32, y0: u32, w: u32) {
         for x in x0..x0 + w {
             for y in y0..y0 + w {
                 go_to(x, y);
-                if get_entity_type() == Some(Entity::DeadPumpkin) {
-                    plant(Entity::Pumpkin);
+                if get_entity_type() == Some(Entity::DeadSquash) {
+                    plant(Entity::Squash);
                     rotted = true;
                 }
             }
@@ -550,17 +550,17 @@ fn wait_and_repair(x0: u32, y0: u32, w: u32) {
 }
 
 fn main() {
-    // Starter: only grows a 2×2 square — 4 × 2 × 2 = 16 Pumpkin.
+    // Starter: only grows a 2×2 square — 4 × 2 × 2 = 16 Squash.
     for x in 0..2 {
         for y in 0..2 {
             go_to(x, y);
-            plant(Entity::Pumpkin);
+            plant(Entity::Squash);
         }
     }
     wait_and_repair(0, 0, 2);
     go_to(0, 0);
     harvest();
-    println!("pumpkins={}", num_items(Item::Pumpkin));
+    println!("pumpkins={}", num_items(Item::Squash));
 }
 `,
     solution: `use farm::*;
@@ -585,7 +585,7 @@ fn main() {
     for x in 0..3 {
         for y in 0..3 {
             go_to(x, y);
-            plant(Entity::Pumpkin);
+            plant(Entity::Squash);
         }
     }
     loop {
@@ -595,7 +595,7 @@ fn main() {
             for x in 0..3 {
                 for y in 0..3 {
                     go_to(x, y);
-                    if get_entity_type() == Some(Entity::Pumpkin) && !can_harvest() {
+                    if get_entity_type() == Some(Entity::Squash) && !can_harvest() {
                         growing = true;
                     }
                 }
@@ -604,13 +604,13 @@ fn main() {
                 break;
             }
         }
-        // 2. Replace every seed that rotted into a DeadPumpkin.
+        // 2. Replace every seed that rotted into a DeadSquash.
         let mut rotted = false;
         for x in 0..3 {
             for y in 0..3 {
                 go_to(x, y);
-                if get_entity_type() == Some(Entity::DeadPumpkin) {
-                    plant(Entity::Pumpkin);
+                if get_entity_type() == Some(Entity::DeadSquash) {
+                    plant(Entity::Squash);
                     rotted = true;
                 }
             }
@@ -621,17 +621,17 @@ fn main() {
     }
     go_to(0, 0);
     harvest();
-    println!("pumpkins={}", num_items(Item::Pumpkin));
+    println!("pumpkins={}", num_items(Item::Squash));
 }
 `,
     hints: [
-      'A 2×2 square only fuses 4 tiles (16 Pumpkin at Lv 2). The trial wants a touching 3×3 block — plant Pumpkins on `(0,0)` through `(2,2)`.',
-      'Doomed seeds look like growing Pumpkins until they mature — then they turn into `Entity::DeadPumpkin`. Scan the 9 tiles after the square matures; if any tile is `DeadPumpkin`, `plant(Entity::Pumpkin)` there (planting over a DeadPumpkin is allowed) and wait again.',
-      'Repeat wait-and-repair until a full scan finds no `DeadPumpkin`. Then stand on any corner tile (e.g. `(0,0)`) and `harvest()` once: the whole 3×3 cluster is removed together and pays `3 × 3 × 3 × 2 = 54` Pumpkin.',
+      'A 2×2 square only fuses 4 tiles (16 Squash at Lv 2). The trial wants a touching 3×3 block — plant Squashes on `(0,0)` through `(2,2)`.',
+      'Doomed seeds look like growing Squashes until they mature — then they turn into `Entity::DeadSquash`. Scan the 9 tiles after the square matures; if any tile is `DeadSquash`, `plant(Entity::Squash)` there (planting over a DeadSquash is allowed) and wait again.',
+      'Repeat wait-and-repair until a full scan finds no `DeadSquash`. Then stand on any corner tile (e.g. `(0,0)`) and `harvest()` once: the whole 3×3 cluster is removed together and pays `3 × 3 × 3 × 2 = 54` Squash.',
     ],
     goals: [
-      'Grow a fused 3×3 Pumpkin square (`max_fusion` = 9)',
-      'Harvest it for 54 Pumpkin (replace every rotted seed)',
+      'Grow a fused 3×3 Squash square (`max_fusion` = 9)',
+      'Harvest it for 54 Squash (replace every rotted seed)',
     ],
     spec: { size: 4, ground: SOIL, unlocks: { plant: 1, pumpkins: 2 } },
     evaluate: (e) => [
@@ -817,13 +817,13 @@ fn main() {
     league: 4,
     title: 'Guild Harvest',
     concept: 'polyculture field order',
-    summary: 'Run an 8×8 Grass-and-Carrot guild in the right harvest order.',
+    summary: 'Run an 8×8 Grass-and-Beet guild in the right harvest order.',
     objective:
-      'Polyculture Lv 2 links every Grass tile to a Carrot neighbour for +60% Hay (3 → 5), while Carrots want a Bush (none here) and pay 3 each. The 8×8 field alternates Grass on even `(x + y)` tiles and Carrot on odd tiles. If you harvest in one blind sweep, many Grass tiles lose their companion before you reach them. Harvest all 32 Grass first (160 Hay), then all 32 Carrots (96 Carrot), within the 60-second shift.',
+      'Polyculture Lv 2 links every Grass tile to a Beet neighbour for +60% Hay (3 → 5), while Beets want a Bush (none here) and pay 3 each. The 8×8 field alternates Grass on even `(x + y)` tiles and Beet on odd tiles. If you harvest in one blind sweep, many Grass tiles lose their companion before you reach them. Harvest all 32 Grass first (160 Hay), then all 32 Beets (96 Beet), within the 60-second shift.',
     starter: `use farm::*;
 
 fn main() {
-    // One blind row-major sweep: some Grass loses its Carrot companion too early.
+    // One blind row-major sweep: some Grass loses its Beet companion too early.
     for _ in 0..8 {
         for _ in 0..8 {
             harvest();
@@ -831,13 +831,13 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Carrot));
+    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Beet));
 }
 `,
     solution: `use farm::*;
 
 fn main() {
-    // Pass 1: every Grass tile (even parity) while all Carrot companions live.
+    // Pass 1: every Grass tile (even parity) while all Beet companions live.
     for y in 0..8 {
         for x in 0..8 {
             if (x + y) % 2 == 0 {
@@ -847,7 +847,7 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    // Pass 2: now collect every Carrot (odd parity).
+    // Pass 2: now collect every Beet (odd parity).
     for y in 0..8 {
         for x in 0..8 {
             if (x + y) % 2 != 0 {
@@ -857,17 +857,17 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Carrot));
+    println!("hay={} carrot={}", num_items(Item::Hay), num_items(Item::Beet));
 }
 `,
     hints: [
-      'The starter banks 128 Hay instead of 160: any Grass tile harvested after its Carrot companion has already been cut loses the +2 bonus.',
-      'Harvest in two passes. Pass 1: visit every tile but call `harvest()` only when `(x + y) % 2 == 0` — those are the Grass tiles. All 32 Carrot companions are still alive, so every Grass pays 3 + 2 = 5 Hay.',
-      'Pass 2 visits the tiles again and harvests only the odd-parity Carrots: 32 × 3 = 96 Carrot. Each pass takes 24 simulated seconds (64 moves + 32 harvests), so the whole run fits in the 60-second shift.',
+      'The starter banks 128 Hay instead of 160: any Grass tile harvested after its Beet companion has already been cut loses the +2 bonus.',
+      'Harvest in two passes. Pass 1: visit every tile but call `harvest()` only when `(x + y) % 2 == 0` — those are the Grass tiles. All 32 Beet companions are still alive, so every Grass pays 3 + 2 = 5 Hay.',
+      'Pass 2 visits the tiles again and harvests only the odd-parity Beets: 32 × 3 = 96 Beet. Each pass takes 24 simulated seconds (64 moves + 32 harvests), so the whole run fits in the 60-second shift.',
     ],
     goals: [
-      'Bank 160 Hay (harvest all 32 Grass beside a living Carrot companion)',
-      'Harvest all 32 Carrots (96 Carrot banked)',
+      'Bank 160 Hay (harvest all 32 Grass beside a living Beet companion)',
+      'Harvest all 32 Beets (96 Beet banked)',
     ],
     spec: {
       size: 8,
@@ -1031,9 +1031,9 @@ fn main() {
     league: 4,
     title: 'Double Rotation',
     concept: 'rotation chains',
-    summary: 'Rotate Carrot → Grass on every tile to claim two rounds of bonuses.',
+    summary: 'Rotate Beet → Grass on every tile to claim two rounds of bonuses.',
     objective:
-      'These 16 tiles last grew Grass and now hold ripe Carrots. Crop Rotation Lv 2 adds ceil(base × 20%) = ceil(3 × 0.2) = 1 bonus to each harvest, so each Carrot pays 3 + 1 = 4 Carrot. After harvesting, till every tile back to Grassland, plant Grass, wait with `while !can_harvest() {}` and harvest: each Grass now follows a Carrot, so it pays 3 + 1 = 4 Hay. Bank 64 Carrot and 64 Hay, and reach 32 rotated harvests. The starter only harvests the Carrots.',
+      'These 16 tiles last grew Grass and now hold ripe Beets. Crop Rotation Lv 2 adds ceil(base × 20%) = ceil(3 × 0.2) = 1 bonus to each harvest, so each Beet pays 3 + 1 = 4 Beet. After harvesting, till every tile back to Grassland, plant Grass, wait with `while !can_harvest() {}` and harvest: each Grass now follows a Beet, so it pays 3 + 1 = 4 Hay. Bank 64 Beet and 64 Hay, and reach 32 rotated harvests. The starter only harvests the Beets.',
     starter: `use farm::*;
 
 fn main() {
@@ -1044,17 +1044,17 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("carrot={}", num_items(Item::Carrot));
+    println!("carrot={}", num_items(Item::Beet));
 }
 `,
     solution: DOUBLE_ROTATION_RUST,
     hints: [
-      'Harvest all 16 Carrots first: every tile already has `last_crop` = Grass, so each pays 4 Carrot (16 rotated harvests).',
-      'Carrots need Soil, but Grass needs Grassland. After harvesting a tile, call `till()` to flip Soil back to Grassland, then `plant(Entity::Grass)` and wait with `while !can_harvest() {}` before harvesting.',
-      'The second sweep harvests 16 Grasses that follow Carrots: another 16 rotated harvests, 64 Hay in total, and 32 rotated harvests overall.',
+      'Harvest all 16 Beets first: every tile already has `last_crop` = Grass, so each pays 4 Beet (16 rotated harvests).',
+      'Beets need Soil, but Grass needs Grassland. After harvesting a tile, call `till()` to flip Soil back to Grassland, then `plant(Entity::Grass)` and wait with `while !can_harvest() {}` before harvesting.',
+      'The second sweep harvests 16 Grasses that follow Beets: another 16 rotated harvests, 64 Hay in total, and 32 rotated harvests overall.',
     ],
     goals: [
-      'Harvest all 16 rotated Carrots (64 Carrot banked)',
+      'Harvest all 16 rotated Beets (64 Beet banked)',
       'Replant and harvest Grass on the same tiles (64 Hay banked)',
       'Reach 32 rotated harvests with `till` and `plant(Entity::Grass)`',
     ],
@@ -1124,7 +1124,7 @@ fn main() {
     concept: 'expansion + quadrants',
     summary: 'Expand to 16×16 and harvest 1,024 Hay with four drones.',
     objective:
-      'Your 2×2 plot holds exactly the price of Land Expansion Lv 4: 260 Wood, 180 Carrot and 70 Pumpkin. Unlock the expansion to grow the farm to 16×16, then harvest the fresh wild Grass with a four-drone squad. Each drone owns one 8×8 quadrant: walk to its corner, wait for the crop to ripen, then sweep with nested loops. Grass Cultivar Lv 3 pays 4 Hay per tile, so the full field is 1,024 Hay. Finish within 46 simulated seconds.',
+      'Your 2×2 plot holds exactly the price of Land Expansion Lv 4: 260 Wood, 180 Beet and 70 Squash. Unlock the expansion to grow the farm to 16×16, then harvest the fresh wild Grass with a four-drone squad. Each drone owns one 8×8 quadrant: walk to its corner, wait for the crop to ripen, then sweep with nested loops. Grass Cultivar Lv 3 pays 4 Hay per tile, so the full field is 1,024 Hay. Finish within 46 simulated seconds.',
     starter: `use farm::*;
 
 fn main() {
@@ -1183,7 +1183,7 @@ fn quad_ne() {
 }
 
 fn main() {
-    unlock(Unlock::Expand); // 260 Wood + 180 Carrot + 70 Pumpkin → 16×16
+    unlock(Unlock::Expand); // 260 Wood + 180 Beet + 70 Squash → 16×16
     spawn_drone(quad_se);
     spawn_drone(quad_nw);
     spawn_drone(quad_ne);
@@ -1223,13 +1223,13 @@ fn main() {
     league: 4,
     title: 'Solar Guild Finale',
     concept: 'petal timing + companions',
-    summary: 'Orchestrate 32 royal Sunflowers and their Carrot companions for 1,240 Power.',
+    summary: 'Orchestrate 32 royal Flax and their Beet companions for 1,240 Power.',
     objective:
-      'All 32 Sunflowers on the even `(x + y)` tiles are 15-petal blooms with a living Carrot companion on an odd tile; all 32 odd tiles hold mature Carrots. A Sunflower pays ×5 when harvested while 10 or more Sunflowers still stand and its petals equal the field maximum (15) — and Carrots give it +60% companion Power while they live. Harvest all 32 Sunflowers first: the first 23 pay (6 + 4) × 5 = 50 Power, the last 9 pay 10 each — 1,240 Power. Then harvest the 32 Carrots for 96 Carrot. The starter cuts everything in one blind sweep.',
+      'All 32 Flax on the even `(x + y)` tiles are 15-petal blooms with a living Beet companion on an odd tile; all 32 odd tiles hold mature Beets. A Flax pays ×5 when harvested while 10 or more Flax still stand and its petals equal the field maximum (15) — and Beets give it +60% companion Power while they live. Harvest all 32 Flax first: the first 23 pay (6 + 4) × 5 = 50 Power, the last 9 pay 10 each — 1,240 Power. Then harvest the 32 Beets for 96 Beet. The starter cuts everything in one blind sweep.',
     starter: `use farm::*;
 
 fn main() {
-    // Blind row-major sweep: Carrots fall early, breaking companions and the bloom timing.
+    // Blind row-major sweep: Beets fall early, breaking companions and the bloom timing.
     for _ in 0..8 {
         for _ in 0..8 {
             harvest();
@@ -1237,13 +1237,13 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("power={} carrot={}", num_items(Item::Power), num_items(Item::Carrot));
+    println!("power={} carrot={}", num_items(Item::Power), num_items(Item::Beet));
 }
 `,
     solution: `use farm::*;
 
 fn main() {
-    // Pass 1: Sunflowers only (even parity) — every Carrot companion stays alive.
+    // Pass 1: Flax only (even parity) — every Beet companion stays alive.
     for y in 0..8 {
         for x in 0..8 {
             if (x + y) % 2 == 0 {
@@ -1253,7 +1253,7 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    // Pass 2: collect all 32 Carrots (odd parity).
+    // Pass 2: collect all 32 Beets (odd parity).
     for y in 0..8 {
         for x in 0..8 {
             if (x + y) % 2 != 0 {
@@ -1263,17 +1263,17 @@ fn main() {
         }
         move_dir(Direction::North);
     }
-    println!("power={} carrot={}", num_items(Item::Power), num_items(Item::Carrot));
+    println!("power={} carrot={}", num_items(Item::Power), num_items(Item::Beet));
 }
 `,
     hints: [
-      'The starter harvests Carrots right in the middle of the Sunflowers: Sunflowers lose their +4 companion bonus and fall below 10 standing far too early. Two separate passes fix both problems.',
-      'Pass 1 harvests only even-parity tiles — the 32 Sunflowers — while all 32 Carrot companions are alive. Every Sunflower has 15 petals, so every harvest is a maximum-petal bloom.',
-      'The ×5 Solar Bloom applies while at least 10 Sunflowers still stand (counting the one being harvested), so the first 23 harvests pay (6 + 4) × 5 = 50 and the last 9 pay 10: 23 × 50 + 9 × 10 = 1,240 Power. Pass 2 harvests the odd-parity Carrots: 32 × 3 = 96 Carrot.',
+      'The starter harvests Beets right in the middle of the Flax: Flax lose their +4 companion bonus and fall below 10 standing far too early. Two separate passes fix both problems.',
+      'Pass 1 harvests only even-parity tiles — the 32 Flax — while all 32 Beet companions are alive. Every Flax has 15 petals, so every harvest is a maximum-petal bloom.',
+      'The ×5 Solar Bloom applies while at least 10 Flax still stand (counting the one being harvested), so the first 23 harvests pay (6 + 4) × 5 = 50 and the last 9 pay 10: 23 × 50 + 9 × 10 = 1,240 Power. Pass 2 harvests the odd-parity Beets: 32 × 3 = 96 Beet.',
     ],
     goals: [
-      'Harvest all 32 Sunflowers while keeping their Carrot companions alive',
-      'Harvest all 32 Carrots (96 Carrot banked)',
+      'Harvest all 32 Flax while keeping their Beet companions alive',
+      'Harvest all 32 Beets (96 Beet banked)',
       'Bank at least 1,240 Power and clear the field',
     ],
     spec: {

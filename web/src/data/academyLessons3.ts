@@ -239,7 +239,7 @@ fn main() {
     concept: 'HashMap::entry',
     summary: 'Count crops by kind without overwriting earlier tallies.',
     objective:
-      'Walk the 2×2 plot — it holds two Grasses, one Carrot, and one empty Soil tile — and tally each crop kind in a `HashMap`. The starter overwrites with insert(), so it prints `grass=1 carrot=1 tree=0`. Use `.entry(...).or_insert(0)` so it prints `grass=2 carrot=1 tree=0`.',
+      'Walk the 2×2 plot — it holds two Grasses, one Beet, and one empty Soil tile — and tally each crop kind in a `HashMap`. The starter overwrites with insert(), so it prints `grass=1 carrot=1 tree=0`. Use `.entry(...).or_insert(0)` so it prints `grass=2 carrot=1 tree=0`.',
     starter: `use farm::*;
 use std::collections::HashMap;
 
@@ -251,7 +251,7 @@ fn main() {
                 Some(Entity::Grass) => {
                     counts.insert("grass", 1);
                 }
-                Some(Entity::Carrot) => {
+                Some(Entity::Beet) => {
                     counts.insert("carrot", 1);
                 }
                 _ => {}
@@ -279,7 +279,7 @@ fn main() {
                 Some(Entity::Grass) => {
                     *counts.entry("grass").or_insert(0) += 1;
                 }
-                Some(Entity::Carrot) => {
+                Some(Entity::Beet) => {
                     *counts.entry("carrot").or_insert(0) += 1;
                 }
                 _ => {}
@@ -381,7 +381,7 @@ fn main() {
     concept: 'if let Some(..)',
     summary: 'Unwrap an Option only when a tile actually holds a crop.',
     objective:
-      'Walk the 2×2 plot. It holds Grass, an empty Soil tile, a Carrot, and a Tree. Use `if let Some(crop) = get_entity_type()` so each occupied tile prints `crop: <Kind>` using `{:?}` and increments a counter; print `planted=3` at the end.',
+      'Walk the 2×2 plot. It holds Grass, an empty Soil tile, a Beet, and a Tree. Use `if let Some(crop) = get_entity_type()` so each occupied tile prints `crop: <Kind>` using `{:?}` and increments a counter; print `planted=3` at the end.',
     starter: `use farm::*;
 
 fn main() {
@@ -418,7 +418,7 @@ fn main() {
     hints: [
       'get_entity_type() returns Option<Entity>: Some(kind) when a crop is present, None on an empty tile.',
       'if let Some(crop) = get_entity_type() { ... } runs the block only for Some and binds the inner Entity to crop.',
-      'Debug formatting with {:?} prints the variant name: Grass, Carrot, Tree. Print each crop in visit order: (0,0), (1,0), (0,1), (1,1).',
+      'Debug formatting with {:?} prints the variant name: Grass, Carrot (the legacy name for Ruby Beet), Tree. Print each crop in visit order: (0,0), (1,0), (0,1), (1,1).',
     ],
     goals: [
       'Prints `crop: Grass`, `crop: Carrot`, `crop: Tree`, then `planted=3`',

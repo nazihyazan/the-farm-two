@@ -1,3 +1,6 @@
+import beetIcon from './assets/field3d/items/carrot.webp';
+import squashIcon from './assets/field3d/items/pumpkin.webp';
+import flaxIcon from './assets/field3d/items/sunflower.webp';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   Bot,
@@ -128,6 +131,8 @@ function WeirdGlyph(props: GlyphProps) {
 }
 
 export function ItemGlyph({ id, ...props }: GlyphProps & { id: ItemId }) {
+  const image = id === 'carrot' ? beetIcon : id === 'pumpkin' ? squashIcon : id === 'power' ? flaxIcon : null;
+  if (image) return <img src={image} alt="" aria-hidden="true" width={props.size ?? 20} height={props.size ?? 20} className={props.className} style={{ objectFit: 'contain', ...props.style }} />;
   switch (id) {
     case 'hay':
       return <Wheat {...props} />;
